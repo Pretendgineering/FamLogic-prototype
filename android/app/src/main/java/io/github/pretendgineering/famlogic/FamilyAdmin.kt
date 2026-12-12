@@ -29,6 +29,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.json.JSONArray
@@ -46,7 +51,7 @@ internal val FAMILY_GROUPS = linkedMapOf(
     "parent" to ("Adults" to "Everything for themselves; others' personal things only when shared with them."),
     "grandparent" to ("Grandparents" to "The app for themselves, with bigger buttons if they like. No admin pages."),
     "older_child" to ("Older children" to "Sign in with a password. A parent sets what they can use."),
-    "younger_child" to ("Younger children" to "Sign in with a join code from a parent. A parent sets what they can use."),
+    "younger_child" to ("Younger children" to "Sign in with a member code from a parent. A parent sets what they can use."),
     "dependent" to ("Not using the app" to "Babies and others without an account: tagged and in profiles, but they don't sign in."),
 )
 
@@ -59,6 +64,9 @@ internal val ACCESS_LABELS = mapOf(
 private val SETTABLE = listOf("admin", "parent", "grandparent", "older_child", "younger_child")
 
 private data class AdminPerson(val id: String, val name: String, val emoji: String, val color: String, val access: String, val username: String)
+/** A link to hand on, with its code; [member] when it signs a child in (a member code). */
+private data class Shown(val who: String, val url: String, val code: String, val member: Boolean)
+
 private data class AdminInvite(val code: String, val name: String, val access: String, val link: String, val reset: Boolean)
 
 /** Sorts people into the role groups, in [FAMILY_GROUPS] order; displays left out. */
@@ -87,7 +95,7 @@ internal fun FamilyAdminPage(prefs: Prefs, myId: String, onChanged: () -> Unit) 
     var error by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<AdminPerson?>(null) }
     var inviting by remember { mutableStateOf(false) }
-    var link by remember { mutableStateOf<Pair<String, String>?>(null) } // who, link
+    var link by remember { mutableStateOf<Shown?>(null) }
 
     LaunchedEffect(reload, AdminMode.on) {
         runCatching {
@@ -153,7 +161,7 @@ internal fun FamilyAdminPage(prefs: Prefs, myId: String, onChanged: () -> Unit) 
                         Text(if (inv.reset) "New sign-in link" else ACCESS_LABELS[inv.access.ifEmpty { "parent" }].orEmpty(),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    TextButton(onClick = { link = inv.name.ifEmpty { "Invite" } to inv.link }) { Text("Link") }
+                    TextButton(onClick = { link = Shown(inv.name.ifEmpty { "Invite" }, inv.link, inv.code, inv.access == "younger_child") }) { Text("Link") }
                     TextButton(onClick = { act { api.call("DELETE", "/api/admin/invites/${inv.code}") } }) { Text("Cancel") }
                 }
             }
@@ -164,7 +172,7 @@ internal fun FamilyAdminPage(prefs: Prefs, myId: String, onChanged: () -> Unit) 
         inviting = false
         act {
             val o = api.call("POST", "/api/admin/invites", JSONObject().put("name", name).put("access", access))
-            link = name to o.optString("link")
+            link = Shown(name, o.optString("link"), o.optString("code"), access == "younger_child")
         }
     }
     editing?.let { p ->
@@ -174,16 +182,37 @@ internal fun FamilyAdminPage(prefs: Prefs, myId: String, onChanged: () -> Unit) 
             onAccess = { a -> editing = null; act { api.call("PUT", "/api/admin/members/${p.id}/role", JSONObject().put("role", a)) } },
             onNewLink = {
                 editing = null
-                act { link = p.name to api.call("POST", "/api/admin/members/${p.id}/reset").optString("link") }
+                act {
+                    val o = api.call("POST", "/api/admin/members/${p.id}/reset")
+                    link = Shown(p.name, o.optString("link"), o.optString("code"), p.access == "younger_child")
+                }
             },
             onRemove = { editing = null; act { api.call("DELETE", "/api/admin/members/${p.id}") } },
         )
     }
-    link?.let { (who, url) ->
+    link?.let { (who, url, code, member) ->
+        val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+        var copied by remember(code) { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { link = null },
-            title = { Text("Link for $who") },
-            text = { Text("$url\n\nIt works once, and runs out after a while.") },
+            title = { Text(if (member) "Member code for $who" else "Link for $who") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (code.isNotEmpty()) Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(start = 14.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
+                            Text(if (member) "Member code" else "Invite code", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(code, style = MaterialTheme.typography.titleLarge, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                        }
+                        TextButton(onClick = { clip.setText(androidx.compose.ui.text.AnnotatedString(code)); copied = true },
+                            modifier = Modifier.semantics { contentDescription = "Copy the code" }) { Text(if (copied) "Copied" else "Copy") }
+                    }
+                    Text(if (member) "On $who's device, open FamLogic, enter this server and the member code. It signs in as $who, with everything they had. It works once, and runs out after a few days; a new one stops this one."
+                        else "Or send the link: $url\n\nIt works once, and runs out after a few days.")
+                }
+            },
             confirmButton = {
                 Button(onClick = {
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), "Send the link"))
@@ -242,7 +271,7 @@ private fun PersonDialog(
                     if (access != p.access) OutlinedButton(onClick = { onAccess(access) }) { Text("Change to ${ACCESS_LABELS[access]}") }
                 }
                 if (p.access != "dependent") OutlinedButton(onClick = onNewLink, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (p.access == "younger_child") "New join code" else "New sign-in link")
+                    Text(if (p.access == "younger_child") "New member code" else "New sign-in link")
                 }
                 if (!isMe) OutlinedButton(onClick = { confirmRemove = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Remove from the family", color = MaterialTheme.colorScheme.error)

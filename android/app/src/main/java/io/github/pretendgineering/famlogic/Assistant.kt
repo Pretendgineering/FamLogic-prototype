@@ -273,15 +273,14 @@ fun AssistantChat(prefs: Prefs, page: String, modifier: Modifier = Modifier) {
                     )
                 }
             }
-            if (msgs.isEmpty() && !thinking) item {
-                Text(
-                    if (Access.isChild) "Tell me when you've done a job, or ask what's next."
-                    else "Tell me what to add, change or remove (\"add milk and eggs to Shopping\", \"move the dentist to Friday at 3\"), or ramble off everything you need to do today and I'll sort it into chores, the calendar and To-Do.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp),
-                )
-            }
         }
-        if (StewardCall.on) Row(
+        // The call bar slides up into place (or just appears, with animations off).
+        val still = remember { android.provider.Settings.Global.getFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = StewardCall.on,
+            enter = if (still) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.expandVertically(androidx.compose.animation.core.spring(dampingRatio = .9f, stiffness = 380f)) + androidx.compose.animation.fadeIn(),
+            exit = if (still) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
+        ) { Row(
             Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -300,7 +299,7 @@ fun AssistantChat(prefs: Prefs, page: String, modifier: Modifier = Modifier) {
                 onClick = { StewardCall.on = false; Voice.stop() },
                 colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError),
             ) { Text("Hang up") }
-        }
+        } }
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedTextField(draft, { draft = it.take(1000) }, Modifier.weight(1f), placeholder = { Text("Say or type…") }, maxLines = 4, shape = RoundedCornerShape(24.dp))
             if (draft.isBlank()) TalkButton(prefs, 52.dp, onText = { if (it.isNotBlank()) say(it, spoken = true) })
@@ -409,7 +408,7 @@ private fun CallBell(prefs: Prefs) {
             else -> askMic.launch(android.Manifest.permission.RECORD_AUDIO)
         }
     }) {
-        Icon(if (StewardCall.on) Icons.Filled.CallEnd else Icons.Filled.NotificationsActive, contentDescription = if (StewardCall.on) "Hang up" else "Call ${Access.name("steward")}",
+        Icon(if (StewardCall.on) Icons.Filled.CallEnd else FamIcons.DeskBell, contentDescription = if (StewardCall.on) "Hang up" else "Call ${Access.name("steward")}",
             tint = if (StewardCall.on) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

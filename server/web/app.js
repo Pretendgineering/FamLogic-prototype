@@ -1204,6 +1204,7 @@ const ICONS = {
   mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>',
   "mic-off": '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5M4 4l16 16"/>',
   bell: '<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  deskbell: '<path d="M12 5.2v2.3M10.2 4.6h3.6M4.5 16.5a7.5 7.5 0 0 1 15 0z"/><path d="M3 19.5h18"/>',
   hangup: '<path d="M3.5 14.5c4.8-4.4 12.2-4.4 17 0l-2 2.5-3.2-1.3v-2.4a10 10 0 0 0-6.6 0v2.4L5.5 17z"/>',
   spark: '<g fill="currentColor" stroke="none"><circle cx="12" cy="5.3" r="2.9"/><path d="M12 10 9 8.5v3zM12 10l3-1.5v3z"/><path d="M7.2 12.7Q12 11.5 16.8 12.7L17.6 21.5h-4.4L12 16.2l-1.2 5.3H6.4z"/></g>',
   sos: '<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M12 6.2a5.8 5.8 0 1 1 0 11.6a5.8 5.8 0 1 1 0-11.6ZM11.05 9.1a.95 .95 0 0 1 1.9 0L12.75 12.6a.75 .75 0 0 1-1.5 0ZM12 13.9a1.05 1.05 0 1 1 0 2.1a1.05 1.05 0 1 1 0-2.1Z"/><path d="M18.9 8.2A8 8 0 0 1 18.9 15.8M5.1 15.8A8 8 0 0 1 5.1 8.2M21.4 6.4A11 11 0 0 1 21.4 17.6M2.6 17.6A11 11 0 0 1 2.6 6.4"/>',
@@ -4135,7 +4136,7 @@ function voiceName(v) {
 // How fast things are read aloud for you (0.6 to 1.4 of the usual), kept with your account.
 let voiceSpeed = 0, readingAloudDrawn = false;
 
-// A voice chooser: tone, gender and accent menus, with a Hear it button. The tone menu's first
+// A voice chooser: tone, gender and accent menus, with a Play example button. The tone menu's first
 // choice is `none` (no voice of their own). save(v) stores the choice (and throws to undo it).
 function voicePicker(label, current, none, save) {
   const [a0, g0, t0] = (canonVoice(current) || "us-f-").split("-");
@@ -4156,7 +4157,7 @@ function voicePicker(label, current, none, save) {
     }
   };
   for (const s of [tone, gender, accent]) s.addEventListener("change", changed);
-  const hear = el("button", { type: "button", class: "secondary small" }, iconNode("volume"), "Hear it");
+  const hear = el("button", { type: "button", class: "secondary small" }, iconNode("volume"), "Play example");
   hear.hidden = !serverFeatures.includes("voice-tts");
   hear.addEventListener("click", () => playVoiceSample(value() || "us-f-warm", voiceSpeed, hear));
   return el("div", { class: "voice-pick" }, tone, gender, accent, hear);
@@ -4183,7 +4184,7 @@ async function drawReadingAloud() {
   voiceSpeed = parseFloat((mine.appPrefs || {}).voiceSpeed) || 0;
   const sv = voicePicker("Steward's voice", mine.stewardVoice || "", "Usual", async (v) => { await api("PATCH", "/api/me", { stewardVoice: v }); });
   const shown = () => `${Math.round((voiceSpeed || 1) * 100)}%`;
-  const slider = el("input", { type: "range", min: "0.6", max: "1.4", step: "0.05", value: String(voiceSpeed || 1), "aria-label": "Reading speed" });
+  const slider = el("input", { type: "range", min: "0.5", max: "3", step: "0.05", value: String(voiceSpeed || 1), "aria-label": "Reading speed" });
   const label = el("output", { class: "speed-val" }, shown());
   let timer;
   slider.addEventListener("input", () => {
@@ -4191,7 +4192,7 @@ async function drawReadingAloud() {
     clearTimeout(timer);
     timer = setTimeout(() => api("PATCH", "/api/me", { appPrefs: { voiceSpeed: voiceSpeed === 1 ? "" : String(voiceSpeed) } }).catch((err) => alert(err.message)), 500);
   });
-  const hear = el("button", { type: "button", class: "secondary small" }, iconNode("volume"), "Hear it");
+  const hear = el("button", { type: "button", class: "secondary small" }, iconNode("volume"), "Play example");
   hear.hidden = !serverFeatures.includes("voice-tts");
   hear.addEventListener("click", () => playVoiceSample(canonVoice(mine.stewardVoice) || "us-f-warm", voiceSpeed, hear));
   box.replaceChildren(el("h2", {}, "Reading aloud"),
@@ -5440,7 +5441,7 @@ async function renderLists(box, force = false) {
     const at = data.lists.indexOf(l);
     const head = el("div", { class: "list-head" }, lone ? null : el("button", { type: "button", class: "icon-btn list-back", title: "Back to all checklists", "aria-label": "Back to all checklists", onclick: closeList }, iconNode("close")),
       el("h2", { class: "title", id: "list-full-title" }, l.title), pinBtn(l),
-      el("span", { class: "muted small" }, metaText(l, left)),
+      el("span", { class: "muted small" }, metaText(l, left)), lostNote(l.lostWho),
       lone ? null : el("span", { class: "list-move" },
         el("button", { type: "button", class: "link", disabled: at <= 0 ? "" : null, onclick: () => moveList(l.id, at - 1) }, "Move earlier"),
         el("button", { type: "button", class: "link", disabled: at >= data.lists.length - 1 ? "" : null, onclick: () => moveList(l.id, at + 1) }, "Move later")));
@@ -5980,6 +5981,7 @@ async function openEventDialog(occ, onChanged) {
       occ.recurring || (full && full.rrule) ? el("p", { class: "small" }, "Repeats: " + (CAL_EVERY_TEXT[every] || "on its own schedule")) : null,
       occ.where ? el("p", {}, el("strong", {}, "Where: "), occ.where) : null,
       whoNames.length ? el("p", {}, el("strong", {}, "Who: "), whoNames.join(", ")) : null,
+      lostNote(full && full.lostWho),
       occ.notes ? el("p", { class: "event-notes" }, occ.notes) : null];
     const del = el("button", { type: "button", class: "danger-btn" }, "Delete");
     del.addEventListener("click", async () => {
@@ -6035,6 +6037,12 @@ async function openEventDialog(occ, onChanged) {
   dlg.addEventListener("close", () => dlg.remove());
   dlg.addEventListener("click", (ev) => { if (ev.target === dlg) close(); }); // a click outside closes it
   document.body.append(dlg); dlg.showModal();
+}
+
+// A tag that no longer matches anyone (they left, or the name changed): the item stays with the
+// people it can still name, not the whole family; say so, so its maker can pick again.
+function lostNote(lost) {
+  return lost && lost.length ? el("p", { class: "muted small lost-tag" }, `Tagged ${lost.join(", ")}, who isn't in the family now, so it isn't shared with everyone. Pick people again to share it.`) : null;
 }
 
 // Tagging people: a closed bar saying who's picked; open it for a list of the family, one person
@@ -6986,7 +6994,7 @@ function assistantFab() {
   if (!fab.childElementCount) { fab.append(stewardFace(64)); $("#steward-icon").append(stewardFace(30)); $("#steward-talk").innerHTML = icon("mic"); }
   $("#steward-talk").hidden = !serverFeatures.includes("voice-stt");
   $("#steward-call").hidden = !serverFeatures.includes("voice-stt") || !navigator.mediaDevices;
-  if (!$("#steward-call").childElementCount) $("#steward-call").append(iconNode("bell"));
+  if (!$("#steward-call").childElementCount) $("#steward-call").append(iconNode("deskbell"));
   const page = STEWARD_PAGES.includes(view) || (moduleInfo(view) && view !== "chat" && view !== "agents");
   fab.hidden = !(assistantAllowed() && page) || !$("#steward-panel").hidden;
   Steward.wake();
@@ -7007,7 +7015,6 @@ function assistantDraw(msgs, undo) {
     });
     list.append(el("li", { class: "hint changed" }, el("span", { class: "muted small" }, "Changed: " + assistantUndo.changed.join(", ")), btn));
   }
-  if (!msgs.length) list.append(el("li", { class: "muted hint" }, "Tell Steward what to add, change or remove here (\"add milk and eggs to Shopping\", \"move the dentist to Friday at 3\"), or ramble off everything you need to do today and it sorts it into chores, the calendar and Checklists."));
   list.scrollTop = list.scrollHeight;
 }
 $("#steward-fab")?.addEventListener("click", async () => {

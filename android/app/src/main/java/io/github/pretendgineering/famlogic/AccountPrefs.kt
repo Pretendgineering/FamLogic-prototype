@@ -28,7 +28,7 @@ object AccountPrefs {
         Key("stewardSide", "steward_side", { it.assistantSide }) { p, v -> if (v == "left" || v == "right") p.assistantSide = v },
         Key("stewardInChat", "steward_in_chat", { it.stewardInChat.toString() }) { p, v -> p.stewardInChat = v != "false" },
         Key("voiceSpeed", "voice_speed", { if (it.voiceSpeed == 0f) "" else it.voiceSpeed.toString() }) { p, v ->
-            p.voiceSpeed = v.toFloatOrNull()?.takeIf { it in 0.6f..1.4f } ?: 0f
+            p.voiceSpeed = v.toFloatOrNull()?.takeIf { it in 0.5f..3f } ?: 0f
         },
         Key("homeMode", "home_mode", { it.homeMode }) { p, v -> if (v == "pages" || v == "scroll" || v == "") { p.homeMode = v; HomeLayout.pages = v != "scroll" } },
         Key("homeColumns", "home_columns", { if (it.homeColumns == 0) "" else it.homeColumns.toString() }) { p, v ->

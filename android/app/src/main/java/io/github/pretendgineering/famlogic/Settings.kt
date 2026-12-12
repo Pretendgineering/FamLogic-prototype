@@ -553,7 +553,7 @@ private fun ReadingVoiceCard(prefs: Prefs, current: String, canChoose: Boolean, 
 
 /**
  * Steward's voice and reading speed: how Steward, and anything read aloud to you without a voice
- * of its own, sounds to you. Hear it plays a short recording at the chosen speed.
+ * of its own, sounds to you. Play example plays a short recording at the chosen speed.
  */
 @Composable
 private fun StewardVoiceCard(prefs: Prefs, current: String, onChanged: () -> Unit) {
@@ -576,14 +576,14 @@ private fun StewardVoiceCard(prefs: Prefs, current: String, onChanged: () -> Uni
             androidx.compose.material3.Slider(
                 value = speed, onValueChange = { speed = (it * 20).roundToInt() / 20f },
                 onValueChangeFinished = { prefs.voiceSpeed = if (speed == 1f) 0f else speed },
-                valueRange = 0.6f..1.4f, steps = 15,
+                valueRange = 0.5f..3f,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp).semantics { contentDescription = "Reading speed" },
             )
             Text("Faster", style = MaterialTheme.typography.bodySmall)
         }
         TextButton(onClick = { scope.launch { if (!Voice.sample(context, prefs, Voice.canon(chosen), speed)) Voice.oops(context) } }) {
             androidx.compose.material3.Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
-            Text("Hear it", Modifier.padding(start = 6.dp))
+            Text("Play example", Modifier.padding(start = 6.dp))
         }
     }
 }
@@ -1129,7 +1129,7 @@ private fun LookCards(prefs: Prefs) {
             exit = androidx.compose.animation.shrinkVertically(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.fadeOut(),
         ) {
             Column(Modifier.padding(top = 6.dp)) {
-                Palette.entries.forEach { p ->
+                Palette.shown.forEach { p ->
                     val on = ThemeState.palette == p
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))

@@ -72,6 +72,9 @@ enum class Palette(val id: String, val title: String, val description: String) {
     val swatches: Triple<Long, Long, Long> get() = tokens(this, true).let { Triple(it.background, it.accent, it.secondary) }
 
     companion object {
+        /** In the order the pickers show them: Hannah's Theme last. */
+        val shown: List<Palette> get() = entries.filter { it != Hannah } + Hannah
+
         fun byId(id: String) = entries.find { it.id == id } ?: Dracula
     }
 }

@@ -36,7 +36,7 @@ func TestVoiceChoices(t *testing.T) {
 		chosen, want float64
 		slow         bool
 	}{{0, normalSpeed, false}, {1, normalSpeed, false}, {1.2, normalSpeed * 1.2, false},
-		{5, normalSpeed * 1.4, false}, {0.1, normalSpeed * 0.6, false}, {0, slowSpeed, true}} {
+		{2.5, normalSpeed * 2.5, false}, {5, normalSpeed * maxSpeed, false}, {0.1, normalSpeed * minSpeed, false}, {0, slowSpeed, true}} {
 		if got := readingSpeed(c.chosen, c.slow); got < c.want-1e-9 || got > c.want+1e-9 {
 			t.Fatalf("readingSpeed(%v, %v) = %v, want %v", c.chosen, c.slow, got, c.want)
 		}

@@ -265,9 +265,11 @@ func canonVoice(v string) string {
 
 const voiceSampleText = "Hello! This is how I sound. Just ask whenever you need a hand."
 
-// Reading speeds: everyone hears a calm pace unless they choose another (0.6 to 1.4 of
+// Reading speeds: everyone hears a calm pace unless they choose another (0.5 to 3 times
 // it); young children a little slower still (unhurried, not sleepy).
 const (
+	minSpeed    = 0.5 // the slowest and fastest anyone can choose: 50% to 300%
+	maxSpeed    = 3.0
 	normalSpeed = 0.9
 	slowSpeed   = 0.8
 )
@@ -276,7 +278,7 @@ const (
 func readingSpeed(chosen float64, slow bool) float64 {
 	sp := normalSpeed
 	if chosen > 0 {
-		sp = normalSpeed * min(1.4, max(0.6, chosen))
+		sp = normalSpeed * min(maxSpeed, max(minSpeed, chosen))
 	}
 	if slow {
 		sp *= slowSpeed / normalSpeed
@@ -535,7 +537,7 @@ func (s *Server) handleSpeak(w http.ResponseWriter, r *http.Request, me *Member)
 		Text  string `json:"text"`
 		Voice string `json:"voice"` // "female", "male" or "" (the default)
 		Slow  bool   `json:"slow"`  // a little slower, for young children
-		// How fast, 0.6 to 1.4 of the usual (0: the listener's own choice, Settings → You).
+		// How fast, 0.5 to 3 times the usual (0: the listener's own choice, Settings → You).
 		Speed float64 `json:"speed"`
 	}
 	if !readJSON(w, r, &body) {
@@ -580,11 +582,11 @@ func (s *Server) handleVoiceSample(w http.ResponseWriter, r *http.Request, me *M
 		writeError(w, http.StatusBadRequest, "pick one of the voices")
 		return
 	}
-	// ?speed= (0.6 to 1.4) hears a chosen pace; samples are kept per voice and pace, in
+	// ?speed= (0.5 to 3) hears a chosen pace; samples are kept per voice and pace, in
 	// steps of 0.05 so a slider doesn't fill the folder.
 	chosen, _ := strconv.ParseFloat(r.URL.Query().Get("speed"), 64)
 	if chosen > 0 {
-		chosen = math.Round(min(1.4, max(0.6, chosen))*20) / 20
+		chosen = math.Round(min(maxSpeed, max(minSpeed, chosen))*20) / 20
 	}
 	speed := readingSpeed(chosen, false)
 	dir := filepath.Join(filepath.Dir(s.store.path), "voice-samples")

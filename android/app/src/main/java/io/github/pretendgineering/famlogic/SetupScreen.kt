@@ -231,11 +231,11 @@ fun SetupScreen(prefs: Prefs, initialServer: String, initialCode: String, onJoin
 
                 // ---- step 1 of joining: which invite? ----
                 invite == null -> {
-                    Text("Tap the invite link you were sent, or type the code from it here.", style = MaterialTheme.typography.bodyMedium)
+                    Text("Tap the invite link you were sent, or type its code here. A child signing in again uses the member code from a parent.", style = MaterialTheme.typography.bodyMedium)
                     OutlinedTextField(
                         value = code,
                         onValueChange = { code = it; error = null },
-                        label = { Text("Invite code") },
+                        label = { Text("Invite or member code") },
                         placeholder = { Text("ABCD-EFGH") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),

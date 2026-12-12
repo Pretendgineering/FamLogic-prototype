@@ -59,7 +59,7 @@ fun KidColourButton(prefs: Prefs) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("Colors", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(bottom = 4.dp))
-            Palette.entries.forEach { p ->
+            Palette.shown.forEach { p ->
                 val on = ThemeState.palette == p
                 val ink = Color(p.swatchInk)
                 Row(
@@ -75,7 +75,7 @@ fun KidColourButton(prefs: Prefs) {
                         .padding(horizontal = 20.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(p.title, Modifier.weight(1f), color = ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Text(p.label(true), Modifier.weight(1f), color = ink, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
                     if (on) Icon(Icons.Filled.Check, contentDescription = "In use", tint = ink, modifier = Modifier.size(30.dp))
                 }
             }

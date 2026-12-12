@@ -72,6 +72,16 @@ object FamIcons {
             path(stroke = SolidColor(Color.Black), strokeLineWidth = 1.8f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round, pathBuilder = block)
         }.build()
 
+    /** Calling Steward: a concierge's desk bell (a dome on a base, a button on top). */
+    val DeskBell: ImageVector by lazy {
+        line({
+            moveTo(12f, 5.2f); lineTo(12f, 7.5f)
+            moveTo(10.2f, 4.6f); lineTo(13.8f, 4.6f)
+            moveTo(4.5f, 16.5f); arcTo(7.5f, 7.5f, 0f, false, true, 19.5f, 16.5f); close()
+            moveTo(3f, 19.5f); lineTo(21f, 19.5f)
+        }, "Desk bell")
+    }
+
     /** To-dos: one tick. */
     val ToDo: ImageVector by lazy { line({ moveTo(5f, 12.5f); lineTo(9.5f, 17f); lineTo(19.5f, 7f) }, "To-dos") }
 

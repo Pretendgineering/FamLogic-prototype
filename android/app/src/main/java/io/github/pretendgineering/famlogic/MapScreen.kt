@@ -1333,7 +1333,7 @@ fun JoinCircleDialog(prefs: Prefs, initialCode: String, onDone: (joined: Boolean
                     OutlinedTextField(
                         value = code,
                         onValueChange = { code = it; error = null },
-                        label = { Text("Invite code") },
+                        label = { Text("Invite or member code") },
                         placeholder = { Text("ABCD-EFGH") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
