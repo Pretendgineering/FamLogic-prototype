@@ -34,32 +34,39 @@ android {
         }
     }
 
-    // Two builds from the same code (see ROADMAP item 10):
-    //  - foss: no Google dependencies (the default; for F-Droid and de-Googled phones).
-    //  - google ("Google edition"): adds Google Play services for better location and driving detection,
+    // Two apps, each in two editions (four APKs):
+    //  - product "app": the FamLogic app for phones and tablets.
+    //  - product "tv": FamLogic Launcher (was FamLogic TV), a device's home screen: a TV, a shared
+    //    display, a kids' tablet or a person's own phone or tablet. Its own app id (still ".tv",
+    //    so TVs update in place), so it installs beside the phone app.
+    //  - edition "foss": no Google dependencies (the default; for F-Droid and de-Googled devices).
+    //  - edition "google": adds Google Play services for better location and driving detection,
     //    falling back to the FOSS behaviour when Play services is missing.
-    // Same application ID and signing key, so one installs over the other as an update.
-    flavorDimensions += "build"
+    // Within a product both editions share the application ID and signing key, so one installs
+    // over the other as an update.
+    flavorDimensions += listOf("product", "edition")
     productFlavors {
-        create("foss") {
-            dimension = "build"
+        create("app") {
+            dimension = "product"
             isDefault = true
+            buildConfigField("boolean", "LAUNCHER", "false")
         }
-        create("google") {
-            dimension = "build"
-            versionNameSuffix = "-google"
-        }
-        // FamLogic Launcher (was FamLogic TV): a device's home screen, as a TV, a shared display
-        // and more. Its own app id (still ".tv", so TVs update in place), so it installs beside
-        // the phone app; shares the FOSS build's code.
         create("tv") {
-            dimension = "build"
+            dimension = "product"
             applicationIdSuffix = ".tv"
             versionNameSuffix = "-launcher"
+            buildConfigField("boolean", "LAUNCHER", "true")
         }
-    }
-    sourceSets {
-        getByName("tv") { java.srcDirs("src/foss/java", "src/tv/java") }
+        create("foss") {
+            dimension = "edition"
+            isDefault = true
+            buildConfigField("boolean", "GOOGLE", "false")
+        }
+        create("google") {
+            dimension = "edition"
+            versionNameSuffix = "-google"
+            buildConfigField("boolean", "GOOGLE", "true")
+        }
     }
 
     buildTypes {

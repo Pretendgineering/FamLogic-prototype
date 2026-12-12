@@ -65,7 +65,7 @@ If the secret is missing or wrong, the build warns about a throwaway key (or fai
 
 1. Bump `versionCode` (by 1) and `versionName` in `android/app/build.gradle.kts`. Android uses `versionCode` to decide what counts as an update.
 2. Merge to `main`.
-3. CI builds, signs and publishes a GitHub release `v<versionName>` with `famlogic.apk` and `famlogic-google.apk` attached.
+3. CI builds, signs and publishes a GitHub release `v<versionName>` with `famlogic.apk`, `famlogic-google.apk`, `famlogic-launcher.apk` and `famlogic-launcher-google.apk` attached.
 
 ## Getting updates on your phone automatically
 
@@ -87,7 +87,7 @@ The plan for which stores to try, and for serving the apps from your own FamLogi
 Already in place for F-Droid:
 - 100% free-software dependencies in the `foss` flavour, with no Google Play Services (only the `google` flavour adds them; F-Droid builds `foss`)
 - the Google "dependency info" blob is disabled in the APK
-- builds from source with a plain `./gradlew assembleFossRelease`
+- builds from source with a plain `./gradlew assembleAppFossRelease`
 
 Still to do when we get there:
 - store listing text and screenshots in `fastlane/metadata/android/`

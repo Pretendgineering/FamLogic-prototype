@@ -1987,3 +1987,19 @@ html.home-paged-doc:has(.page.home-paged:not([hidden])) { scroll-snap-type: y pr
   .tasks-head .tasks-tab { padding: 6px 4px; }
   .tasks-head > :not(.tasks-tabs) { margin-left: auto; }
 }
+
+/* Green Light Clock: the colour is never the only sign (a moon or a sun, and words). */
+.glc-card { display: grid; gap: 10px; }
+.glc-face { display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 20px; font-size: 1.3rem; font-weight: 600; }
+.glc-face.red { background: #b3261e; color: #fff; }
+.glc-face.green { background: #2e7d32; color: #fff; }
+.glc-face.day, .glc-face.off { background: var(--surface-2, #eee); color: inherit; }
+.glc-sign { font-size: 2rem; line-height: 1; }
+.glc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 10px 0; }
+.glc-grid fieldset { border: 1px solid var(--line, #ccc); border-radius: 12px; padding: 8px 12px; display: grid; gap: 6px; }
+.glc-time { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.glc-settings > *:not(summary) { margin-top: 8px; }
+.glc-dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; background: var(--line, #bbb); }
+.glc-dot.red { background: #b3261e; }
+.glc-dot.green { background: #2e7d32; }
+.glc-card > .row { align-items: baseline; }

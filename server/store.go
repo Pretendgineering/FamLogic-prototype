@@ -194,6 +194,8 @@ type data struct {
 	Display *DisplayState `json:"display,omitempty"`
 	Fridge  *FridgeNote   `json:"fridge,omitempty"` // the old sticky note: becomes the Bulletin Board's first post
 	Board   []BoardPost   `json:"board,omitempty"`  // Bulletin Board posts (board.go)
+	// Green Light Clocks (greenlight.go).
+	GreenLights []GreenLight `json:"greenLights,omitempty"`
 	// VehiclesUnits: "mi" (miles and gallons) or "km" (km and liters); "" = each device's region.
 	VehicleLogUnits string `json:"drivewayUnits,omitempty"`
 	// VehicleOrder: the family's order for the vehicle tabs (ids); vehicles not listed follow, by name.

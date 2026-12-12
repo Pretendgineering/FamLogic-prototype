@@ -88,6 +88,11 @@ func (s *Server) routineSlots(routines []List, members []Member) []routineSlot {
 				who = append(who, m.ID)
 			}
 		}
+		// Named people, none of whom is in the family now (renamed or gone): the schedule is
+		// for nobody here, not for everyone the routine is for.
+		if len(whoRaw) > 0 && len(who) == 0 {
+			continue
+		}
 		for _, line := range strings.Split(n.body, "\n") {
 			m := routinePlanLineRe.FindStringSubmatch(line)
 			if m == nil {

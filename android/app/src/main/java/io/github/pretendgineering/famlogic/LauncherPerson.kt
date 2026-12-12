@@ -79,7 +79,7 @@ import kotlinx.coroutines.withContext
  */
 object LauncherPerson {
     /** This build is FamLogic Launcher (the phone app's builds never act as a home screen). */
-    val isLauncherBuild get() = BuildConfig.FLAVOR == "tv"
+    val isLauncherBuild get() = BuildConfig.LAUNCHER
 
     fun mode(context: Context): LauncherMode? =
         LauncherMode.of(context.getSharedPreferences("launcher", Context.MODE_PRIVATE).getString("mode", null))

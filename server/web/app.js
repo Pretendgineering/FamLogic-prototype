@@ -1213,6 +1213,7 @@ const ICONS = {
   people: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3 20c0-3.6 2.7-6.2 6-6.2s6 2.6 6 6.2"/><circle cx="17" cy="9.5" r="2.5"/><path d="M15.8 14.3c2.9.1 5.2 2.3 5.2 5.7"/>',
   device: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>',
   camera: '<path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v11H4z"/><circle cx="12" cy="13.5" r="3.3"/>',
+  greenlight: '<rect x="7.5" y="2.5" width="9" height="19" rx="4.5"/><circle cx="12" cy="8" r="2"/><circle cx="12" cy="16" r="2"/>',
   storm: '<path d="M7 16.5H6a4 4 0 1 1 .7-7.9A5.5 5.5 0 0 1 17.4 8 4 4 0 0 1 18 16h-1"/><path d="m12.5 12-2.5 4.5h3.5L11 21"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   note: '<path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5"/>',
@@ -1528,7 +1529,7 @@ async function renderHome() {
   const on = (id) => moduleOn(id) && (moduleInfo(id) || {}).available !== false;
   const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const get = (cond, path) => cond ? api("GET", path).catch(() => null) : Promise.resolve(null);
-  const [feed, events, chores, lists, meals, routines, profiles, home, maint, progress, wx, screen] = await Promise.all([
+  const [feed, events, chores, lists, meals, routines, profiles, home, maint, progress, wx, screen, glc] = await Promise.all([
     get(true, `/api/feed?from=${midnight.getTime()}&to=${Date.now() + 60000}`),
     get(on("calendar"), `/api/events?from=${midnight.getTime()}&to=${midnight.getTime() + 8 * 86400000}`),
     get(on("chores"), "/api/chores"), get(on("todos"), "/api/lists"), get(on("meals"), "/api/meals"), get(on("routines"), "/api/routines"),
@@ -1536,9 +1537,10 @@ async function renderHome() {
     get(on("maintenance"), "/api/maintenance"), get(on("progress"), "/api/progress"),
     get(on("weatheralerts") && !!me.member, "/api/weather/alerts"),
     get(on("screentime") && isParentHere(), "/api/launcher/screen-report"),
+    get(on("greenlight") && (!!me.member || isAdmin()), "/api/greenlight"),
   ]);
   if (view !== "home") return;
-  let sig = JSON.stringify([lastMembers.map((m) => [m.id, describe(m), m.sosSince]), feed, events, chores, lists, meals, routines, profiles, home, maint, progress, wx && [wx.watch.on, wx.alerts], screen, chatConvs.map((c) => [c.id, c.unread, c.last && c.last.id]), places.length]);
+  let sig = JSON.stringify([lastMembers.map((m) => [m.id, describe(m), m.sosSince]), feed, events, chores, lists, meals, routines, profiles, home, maint, progress, wx && [wx.watch.on, wx.alerts], screen, glc && glc.clocks.map((c) => [c.id, c.name, greenNow(c)]), chatConvs.map((c) => [c.id, c.unread, c.last && c.last.id]), places.length]);
   const extra = await homeGlance();
   if (view !== "home") return;
   homeSigData = sig; homeExtra = extra;
@@ -1619,8 +1621,11 @@ async function renderHome() {
       const asking = t.screen.asks.some((a) => !a.answer);
       return li(t.name, (today ? fmtMinutes(today.total) : "Nothing yet") + " today" + (asking ? " · asking for more" : ""));
     }), "No kids' tablets yet."));
+  // Green Light Clock: each clock's colour now.
+  if (glc) out.greenlight = panel("#/" + routeOf("greenlight"), "greenlight", modName("greenlight"),
+    rows(glc.clocks.map((c) => { const st = greenNow(c); return li(c.name, GREEN_WORDS[st], el("span", { class: "glc-dot " + st, "aria-hidden": "true" })); }), "No clocks yet."));
   // Tools: the ones on, each a link; Meetings and Fuel & Mileage open their own pages.
-  const TOOL_SUBS = { meetings: "Agenda, notes and votes", fuel: "Fill-ups and mileage", progress: "Numbers toward a goal", weatheralerts: "Official weather warnings", screentime: "Kids' tablets' time" };
+  const TOOL_SUBS = { meetings: "Agenda, notes and votes", fuel: "Fill-ups and mileage", progress: "Numbers toward a goal", weatheralerts: "Official weather warnings", screentime: "Kids' tablets' time", greenlight: "Red for bed, green for up" };
   if (toolsOn()) out.tools = panel("#/tools", "grid", "Tools",
     rows(TOOL_IDS.filter((id) => moduleOn(id)).map((id) => { const r = li(modName(id), TOOL_SUBS[id]); r.classList.add("clickable"); r.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); location.hash = "#/" + routeOf(id); }); return r; }), "No tools on."));
   if (moduleOn("meetings")) out.meetings = panel("#/meetings", "people", modName("meetings"), el("p", { class: "muted small" }, "Family meetings: agenda, notes and votes."));
@@ -1680,6 +1685,7 @@ const HOME_TILES = {
   fuel: { name: () => modName("fuel"), size: "2x2", icon: "car", ok: () => moduleOn("fuel") },
   weatheralerts: { name: () => modName("weatheralerts"), size: "2x2", icon: "storm", ok: () => moduleOn("weatheralerts") && !!me.member },
   screentime: { name: () => modName("screentime"), size: "2x2", icon: "device", ok: () => moduleOn("screentime") && isParentHere() },
+  greenlight: { name: () => modName("greenlight"), size: "2x2", icon: "greenlight", ok: () => moduleOn("greenlight") },
   mine: { name: () => "Tasks", size: "2x2", icon: "todo", ok: () => !!me.member && (moduleOn("todos") || moduleOn("chores")) },
   profiles: { name: () => modName("profiles"), size: "2x2", icon: "idcard", ok: () => moduleOn("profiles") },
   devices: { name: () => "Devices", size: "2x2", icon: "device", ok: () => isAdmin() },
@@ -2423,7 +2429,7 @@ const homeDrawerState = { open: null, animate: false }; // the module open in th
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && homeDrawerState.open && homeEditing) $("#home-drawer-list .drawer-back")?.click(); });
 // The drawer's groups, by module ("Glance" last: the rest).
 const TILE_GROUPS = [["Map", ["map", "people"]], ["Tasks", ["mine", "todos", "chores", "routines"]], ["Calendar", ["calendar", "today"]], ["Chat", ["chat"]], ["Meals", ["meals"]],
-  ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "progress", "meetings", "fuel", "weatheralerts", "screentime"]], ["Profiles", ["profiles"]], ["Admin", ["devices"]]];
+  ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "progress", "meetings", "fuel", "weatheralerts", "screentime", "greenlight"]], ["Profiles", ["profiles"]], ["Admin", ["devices"]]];
 $("#home-arrange").addEventListener("click", () => {
   homeEditing = !homeEditing;
   homeSelected = null;
@@ -2764,13 +2770,13 @@ const TILE_NAMES = { map: "Map", chat: "Chat", sos: "SOS", checkin: "Check In",
   outings: "Health", garage: "Vehicles", ledger: "Budget", pets: "Pets", profiles: "Profiles", homestead: "Home Care", contacts: "Contacts",
   today: "Today", feed: "Feed", whoshome: "Who's Home", countdown: "Countdown", clock: "Clock", note: "Bulletin Board",
   quickadd: "Add to a Checklist", quiet: "Quiet Time", weather: "Weather", startroutine: "Start a Routine", frame: "Picture Frame",
-  maintenance: "Maintenance", fuel: "Fuel & Mileage", progress: "Progress Tracker", tools: "Tools", weatheralerts: "Weather Alerts", screentime: "Screen Time",
+  maintenance: "Maintenance", fuel: "Fuel & Mileage", progress: "Progress Tracker", tools: "Tools", weatheralerts: "Weather Alerts", screentime: "Screen Time", greenlight: "Green Light Clock",
   "tasks.mine": "Tasks", "tasks.todos": "Checklists", "tasks.chores": "Chores", "tasks.routines": "Routines" };
 const TILE_ICONS = { map: "pin", chat: "chat", sos: "sos", checkin: "check", calendar: "calendar", todos: "checklist", chores: "chore", meals: "meal",
   routines: "routine", nudges: "star", ride: "car", steward: "spark", display: "tv", meetings: "people", outings: "walk", garage: "car", ledger: "wallet",
   pets: "paw", profiles: "idcard", homestead: "house", contacts: "book", today: "sun", feed: "note", whoshome: "home", countdown: "calendar",
   clock: "sun", note: "note", quickadd: "checklist", quiet: "tv", weather: "sun", startroutine: "routine", frame: "camera",
-  maintenance: "house", fuel: "car", progress: "star", tools: "spark", weatheralerts: "storm", screentime: "device",
+  maintenance: "house", fuel: "car", progress: "star", tools: "spark", weatheralerts: "storm", screentime: "device", greenlight: "greenlight",
   "tasks.mine": "todo", "tasks.todos": "checklist", "tasks.chores": "chore", "tasks.routines": "routine" };
 // Tiles set up on the phone for one thing each ("startroutine.<code>", "checklist.<code>", "countdown.<code>").
 const SET_UP_TILE = /^(startroutine|checklist|countdown|progress)\./;
@@ -3068,14 +3074,14 @@ function homeGridCompact(tiles, cols) {
 // The app's drawer modules (as HomeScreen.kt's TileGroups has them), for the simulator.
 const APP_TILE_GROUPS = [["Map", ["map", "whoshome", "checkin", "sos"]], ["Chat", ["chat", "convo.new"]],
   ["Tasks", ["tasks.mine", "todos", "chores", "routines", "startroutine", "quickadd"]], ["Calendar", ["calendar", "today", "countdown"]],
-  ["Meals", ["meals"]], ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "meetings", "fuel", "progress", "weatheralerts", "screentime"]], ["Profiles", ["profiles"]]];
+  ["Meals", ["meals"]], ["Maintenance", ["maintenance", "homestead"]], ["Tools", ["tools", "meetings", "fuel", "progress", "weatheralerts", "screentime", "greenlight"]], ["Profiles", ["profiles"]]];
 const appTileGroup = (kind) => (APP_TILE_GROUPS.find(([, ids]) => ids.includes(kind)) || ["Glance"])[0];
 const appTileGroupRank = (g) => { const i = APP_TILE_GROUPS.findIndex(([x]) => x === g); return i < 0 ? APP_TILE_GROUPS.length : i; };
 
 // The size a tile starts at on the phone (HomeScreen.kt's TILE_START_SIZE): modules and glances
 // 2 x 2, buttons and shortcuts 2 x 1. Never wider than the grid.
 const APP_TILE_2X2 = ["map", "whoshome", "chat", "tasks.mine", "todos", "tasks.todos", "chores", "tasks.chores", "routines", "tasks.routines",
-  "calendar", "today", "meals", "maintenance", "homestead", "garage", "fuel", "meetings", "progress", "weatheralerts", "screentime", "display", "profiles",
+  "calendar", "today", "meals", "maintenance", "homestead", "garage", "fuel", "meetings", "progress", "weatheralerts", "screentime", "greenlight", "display", "profiles",
   "pets", "contacts", "ledger", "outings", "weather", "note", "feed", "frame"];
 const appStartDims = (id, cols) => `${Math.min(2, cols)}x${!id.startsWith("convo.") && APP_TILE_2X2.includes(tileKind(id)) && !isButtonTile(id) ? 2 : 1}`;
 
@@ -8354,7 +8360,7 @@ async function renderAssets(box, force) {
 
 // ---- Tools: small things, each opened on its own. Switched on and off here (by an admin) or in
 // Settings → Modules, like any module.
-const TOOL_IDS = ["meetings", "fuel", "progress", "weatheralerts", "screentime"];
+const TOOL_IDS = ["meetings", "fuel", "progress", "weatheralerts", "screentime", "greenlight"];
 const toolsOn = () => TOOL_IDS.some((id) => moduleOn(id));
 // The Tools workspace: the tools switched on down the left, and the one chosen beside them (on a
 // phone, the list across the top). #/tools opens the last one used (or the first); an admin's
@@ -8365,7 +8371,7 @@ let toolsManaging = false;
 // chosen one beside them. Phones: each tool a box on the page that opens right there (tap it
 // again, or its name, to close it). An admin turns a tool off from its ⋯ (for the whole family)
 // and on again under More tools.
-const TOOL_ICONS = { meetings: "people", fuel: "car", progress: "star", weatheralerts: "storm", screentime: "device" };
+const TOOL_ICONS = { meetings: "people", fuel: "car", progress: "star", weatheralerts: "storm", screentime: "device", greenlight: "greenlight" };
 const toolsNarrow = () => matchMedia("(max-width: 720px)").matches;
 async function setToolOn(id, on) {
   const enabled = Object.fromEntries(modules.map((x) => [x.id, !!x.enabled]));
@@ -8430,13 +8436,14 @@ function renderToolsPage(chosen) {
   const mod = id === "fuel" ? "garage" : id;
   if (pane.dataset.module !== mod || pane.dataset.tool !== id) {
     pane.dataset.module = mod; pane.dataset.tool = id; pane.replaceChildren();
-    vehicleLogDrawn = progressDrawn = meetingsDrawn = weatherDrawn = screenDrawn = "";
+    vehicleLogDrawn = progressDrawn = meetingsDrawn = weatherDrawn = screenDrawn = greenDrawn = "";
   }
   if (id === "fuel") renderVehicleLog(pane);
   else if (id === "progress") renderProgress(pane);
   else if (id === "meetings") renderMeetings(pane);
   else if (id === "weatheralerts") renderWeatherAlerts(pane);
   else if (id === "screentime") renderScreenTime(pane);
+  else if (id === "greenlight") renderGreenLight(pane);
 }
 // Switching between a phone's width and a wide one redraws Tools in the other layout.
 matchMedia("(max-width: 720px)").addEventListener("change", () => { if (location.hash.startsWith("#/tools") || TOOL_IDS.some((t) => location.hash === "#/" + routeOf(t))) renderView(); });
@@ -8504,6 +8511,87 @@ async function renderScreenTime(box, force = false) {
     return el("div", { class: "panel" }, ...parts);
   });
   box.replaceChildren(...cards);
+}
+
+// Green Light Clock: a wake-up clock for young children. Red: stay in bed (or play quietly);
+// green: time to get up. Parents set it; a child (or a display) sees only its own.
+let greenDrawn = "";
+const GREEN_WORDS = { red: "Stay in bed", green: "Time to get up", day: "Daytime", off: "Paused" };
+// The colour now, from the changes the server sent (they cover the next two days, so this keeps
+// working for a while without the server).
+const greenNow = (c, now = Date.now()) => {
+  let st = "day";
+  for (const ch of c.changes || []) if (ch.at <= now) st = ch.state;
+  return st;
+};
+const GREEN_WEEKENDS = [["sat,sun", "Saturday and Sunday"], ["fri,sat", "Friday and Saturday"], ["sun", "Sunday only"], ["sat", "Saturday only"], ["", "None"]];
+const GREEN_FOR = [[30, "30 minutes"], [60, "1 hour"], [120, "2 hours"], [0, "Until bedtime"]];
+async function renderGreenLight(box, force = false) {
+  if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select")) return;
+  let d;
+  try { d = await api("GET", "/api/greenlight"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
+  if (box.dataset.tool !== "greenlight") return;
+  const sig = JSON.stringify([d.canEdit, d.clocks.map((c) => [c, greenNow(c)])]);
+  if (!force && sig === greenDrawn && box.childElementCount) return;
+  greenDrawn = sig;
+  const again = () => renderGreenLight(box, true);
+  const send = async (method, path, body) => { try { await api(method, path, body); again(); } catch (err) { alert(err.message); } };
+  const isDisp = (m) => m.display || m.access === "display";
+  const kids = lastMembers.filter((m) => m.role === "child" || isDisp(m));
+  const whoName = (id) => (lastMembers.find((m) => m.id === id) || {}).name || "Someone no longer here";
+  const timeIn = (label, value, onchange) => el("label", { class: "glc-time" }, label, el("input", { type: "time", value, required: "", onchange: (e) => e.target.value && onchange(e.target.value) }));
+  const pick = (label, value, options, onchange) => el("label", {}, label, el("select", { onchange: (e) => onchange(e.target.value) },
+    ...options.map(([v, t]) => el("option", { value: String(v), ...(String(v) === String(value) ? { selected: "" } : {}) }, t))));
+  const cards = d.clocks.map((c) => {
+    const st = greenNow(c);
+    const face = el("div", { class: "glc-face " + st, role: "img", "aria-label": `${c.name}: ${GREEN_WORDS[st]}` },
+      el("span", { class: "glc-sign", "aria-hidden": "true" }, st === "red" ? "☾" : st === "green" ? "☀" : st === "off" ? "‖" : "·"),
+      el("span", { class: "glc-word" }, GREEN_WORDS[st]));
+    const next = (c.changes || []).find((ch) => ch.at > Date.now());
+    const nextLine = next ? el("p", { class: "muted small" }, `${GREEN_WORDS[next.state]} at ${new Date(next.at).toLocaleTimeString([], clockOpts())}`) : null;
+    const head = el("div", { class: "row" }, el("h2", { class: "grow" }, c.name), el("span", { class: "muted small" }, "For " + whoName(c.for)));
+    if (!d.canEdit) return el("div", { class: "panel glc-card" }, head, face, nextLine);
+    const put = (body) => send("PUT", `/api/greenlight/${encodeURIComponent(c.id)}`, body);
+    const days = (c.weekendDays && c.weekendDays.length ? c.weekendDays : ["sat", "sun"]).join(",");
+    const weekendValue = GREEN_WEEKENDS.some(([v]) => v === days) ? days : "sat,sun";
+    const exList = el("ul", { class: "list" }, ...(c.exceptions || []).map((x, i) => el("li", { class: "row" },
+      el("span", { class: "grow" }, `${new Date(x.date + "T12:00").toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })} morning: bed ${x.sleep}, up ${x.wake}`),
+      el("button", { type: "button", class: "link", "aria-label": `Remove the change for ${x.date}`, onclick: () => put({ exceptions: c.exceptions.filter((_, j) => j !== i) }) }, "Remove"))));
+    const exDate = el("input", { type: "date", "aria-label": "Morning", min: new Date().toISOString().slice(0, 10) });
+    const exSleep = el("input", { type: "time", "aria-label": "Bedtime the night before", value: c.weekend.sleep });
+    const exWake = el("input", { type: "time", "aria-label": "Wake-up", value: c.weekend.wake });
+    const exAdd = el("form", { class: "row wrap glc-ex-add", onsubmit: (e) => {
+      e.preventDefault();
+      if (!exDate.value || !exSleep.value || !exWake.value) return;
+      put({ exceptions: [...(c.exceptions || []).filter((x) => x.date !== exDate.value), { date: exDate.value, sleep: exSleep.value, wake: exWake.value }] });
+    } }, exDate, exSleep, exWake, el("button", { type: "submit", class: "tonal" }, "Add"));
+    const settings = el("details", { class: "glc-settings" }, el("summary", {}, "Times and settings"),
+      el("div", { class: "glc-grid" },
+        el("fieldset", {}, el("legend", {}, "School mornings"), timeIn("Bedtime", c.school.sleep, (v) => put({ school: { ...c.school, sleep: v } })), timeIn("Wake-up", c.school.wake, (v) => put({ school: { ...c.school, wake: v } }))),
+        el("fieldset", {}, el("legend", {}, "Weekend mornings"), timeIn("Bedtime", c.weekend.sleep, (v) => put({ weekend: { ...c.weekend, sleep: v } })), timeIn("Wake-up", c.weekend.wake, (v) => put({ weekend: { ...c.weekend, wake: v } })))),
+      el("p", { class: "muted small" }, "A night counts with the morning it ends on: Friday's bedtime follows the weekend times when Saturday is a weekend morning."),
+      pick("Weekend mornings", weekendValue, GREEN_WEEKENDS, (v) => put({ weekendDays: v ? v.split(",") : [] })),
+      pick("Green stays on", c.greenFor, GREEN_FOR, (v) => put({ greenFor: Number(v) })),
+      pick("For", c.for, kids.map((m) => [m.id, isDisp(m) ? m.name + " (display)" : m.name]), (v) => put({ for: v })),
+      el("h3", {}, "One-off mornings"), exList.childElementCount ? exList : el("p", { class: "muted small" }, "None. Add a morning with different times, like a holiday."), exAdd,
+      el("div", { class: "row wrap" },
+        el("button", { type: "button", class: "secondary", onclick: () => put({ off: !c.off }) }, c.off ? "Turn back on" : "Pause"),
+        el("button", { type: "button", class: "link danger", onclick: () => { if (confirm(`Remove ${c.name}?`)) send("DELETE", `/api/greenlight/${encodeURIComponent(c.id)}`); } }, "Remove clock")));
+    return el("div", { class: "panel glc-card" }, head, face, nextLine, settings);
+  });
+  const parts = [];
+  if (!d.clocks.length) parts.push(el("p", { class: "muted" }, d.canEdit ? "No clocks yet. Make one for a child or a display." : "No clock is set for you."));
+  parts.push(...cards);
+  if (d.canEdit) {
+    if (!kids.length) parts.push(el("p", { class: "muted small" }, "Add a child or a family display first."));
+    else {
+      const who = el("select", { "aria-label": "Who it's for" }, ...kids.map((m) => el("option", { value: m.id }, isDisp(m) ? m.name + " (display)" : m.name)));
+      parts.push(el("form", { class: "panel row wrap", onsubmit: (e) => { e.preventDefault(); send("POST", "/api/greenlight", { for: who.value }); } },
+        el("h2", { class: "grow" }, "New clock"), who, el("button", { type: "submit" }, "Make a clock")));
+    }
+  }
+  parts.push(el("p", { class: "muted small" }, "A helpful signal for young children, not a sleep treatment. It makes no sound and doesn't lock anything."));
+  box.replaceChildren(...parts);
 }
 
 async function renderWeatherAlerts(box, force = false) {

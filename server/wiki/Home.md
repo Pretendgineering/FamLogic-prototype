@@ -9,6 +9,7 @@ A self-hosted family hub. These pages come with FamLogic and are replaced when i
 - [Map](Map.md): location sharing, SOS, fences, trips
 - [Chat](Chat.md): chat
 - [Pebble](Pebble.md): the watch
+- [Home screen](Home-screen.md): the phone app's Home, pages, swipes and arranging
 - [Family display](Family-display.md): FamLogic on the TV
 - [Meetings](Meetings.md): family meetings, clicked through together
 - [Profiles](Profiles.md): people, pets and the family's contacts

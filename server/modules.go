@@ -59,6 +59,8 @@ var allModules = []ModuleInfo{
 	{"weatheralerts", "Weather Alerts", "Official weather warnings for where you are, your places and family who share their location with you (United States).", true, false, "", "tools"},
 	// 0.99.14: how long each kids' tablet's apps were used, and questions for more time (parents).
 	{"screentime", "Screen Time", "Each kids' tablet's minutes per app, the last 30 days, and answering \"Ask for more time\".", true, false, "", "tools"},
+	// 0.99.20: a wake-up clock for young children: red for stay in bed, green for time to get up.
+	{"greenlight", "Green Light Clock", "A wake-up clock for young children: red means stay in bed, green means time to get up. Parents set the times.", true, false, "", "tools"},
 }
 
 func moduleCatalogByID(id string) (ModuleInfo, bool) {

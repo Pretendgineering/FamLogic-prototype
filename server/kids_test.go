@@ -238,3 +238,14 @@ func TestCleanHomeConfiguredTiles(t *testing.T) {
 		t.Fatalf("got %v", out)
 	}
 }
+
+// The Launcher's own tiles survive a save: the Apps tile, installed apps, app folders, and the
+// Green Light Clock. Something that only looks like an app id doesn't.
+func TestCleanHomeLauncherTiles(t *testing.T) {
+	in := []string{"apps:2x1", "app.org.example.reader:1x1", "app.notapackage:1x1", "app.org.example.bad/x:1x1", "folder:2x2", "folder.R2FtZXN8b3JnLmV4YW1wbGUuYQ:2x2", "greenlight.ZzE:2x2", "greenlight:2x1"}
+	out, ok := cleanHome(in)
+	want := []string{"apps:2x1", "app.org.example.reader:1x1", "folder:2x2", "folder.R2FtZXN8b3JnLmV4YW1wbGUuYQ:2x2", "greenlight.ZzE:2x2", "greenlight:2x1"}
+	if !ok || strings.Join(out, " ") != strings.Join(want, " ") {
+		t.Fatalf("got %v", out)
+	}
+}

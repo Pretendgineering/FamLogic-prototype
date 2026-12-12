@@ -70,7 +70,8 @@ var kidModules = []kidModule{
 	{"maintenance", "Maintenance: other things the family looks after", LevelView, LevelView, LevelView},
 	{"progress", "Progress Tracker", LevelView, LevelFull, LevelFull}, // their own trackers, and adding to the family's
 	{"ledger", "Budget (their own)", LevelOff, LevelView, LevelFull},
-	{"weatheralerts", "Weather Alerts", LevelOff, LevelFull, LevelFull}, // only for themselves and people sharing their location with them
+	{"weatheralerts", "Weather Alerts", LevelOff, LevelFull, LevelFull},  // only for themselves and people sharing their location with them
+	{"greenlight", "Green Light Clock", LevelView, LevelView, LevelView}, // their own clock; parents set it
 }
 
 // levelFor: a module's default level in a preset.
@@ -130,7 +131,9 @@ var homeTiles = []string{"map", "chat", "sos", "checkin", "calendar", "todos", "
 	// 0.99.7: Weather Alerts
 	"weatheralerts",
 	// 0.99.14: Screen Time (parents)
-	"screentime"}
+	"screentime",
+	// 0.99.20: Green Light Clock; the Launcher's Apps tile and app folders (person modes)
+	"greenlight", "apps", "folder"}
 
 // retiredTiles are still accepted in saved layouts (so nothing else is lost) but no longer
 // offered: Steward is in the corner of every screen now.
@@ -146,11 +149,14 @@ var gridSize = regexp.MustCompile(`^[1-5]x[1-5](@[0-4](,[0-9]{1,2})?)?$`) // up 
 
 var convoTile = regexp.MustCompile(`^convo\.[A-Za-z0-9_-]{1,64}$`)
 
+// appTile: an installed app on a FamLogic Launcher Home ("app.<package name>").
+var appTile = regexp.MustCompile(`^app\.[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$`)
+
 // configuredTile: a tile set up when it was placed, so several can sit side by side: a "Start a
 // routine" button for one routine ("startroutine.<routine id>"), one checklist ("checklist.<list id>") or a countdown to the person's own
 // date and label ("countdown.<base64url of 2027-01-31|Label>"). What they point at is checked when
 // they're used (a routine the person can no longer start just says so), not here.
-var configuredTile = regexp.MustCompile(`^(startroutine\.[A-Za-z0-9_-]{1,240}|progress\.[A-Za-z0-9_-]{1,240}|checklist\.[A-Za-z0-9_-]{1,240}|countdown\.[A-Za-z0-9_-]{1,240}|board\.[A-Za-z0-9_-]{1,240})$`)
+var configuredTile = regexp.MustCompile(`^(startroutine\.[A-Za-z0-9_-]{1,240}|progress\.[A-Za-z0-9_-]{1,240}|checklist\.[A-Za-z0-9_-]{1,240}|countdown\.[A-Za-z0-9_-]{1,240}|board\.[A-Za-z0-9_-]{1,240}|greenlight\.[A-Za-z0-9_-]{1,240}|folder\.[A-Za-z0-9_-]{1,240})$`)
 
 // Tile sizes: "WxH" (1-3 columns wide, 1-2 rows tall), and the older half/wide/big.
 var tileSizes = []string{"1x1", "2x1", "3x1", "1x2", "2x2", "3x2", "half", "wide", "big"}
@@ -261,7 +267,7 @@ func cleanHome(tiles []string) ([]string, bool) {
 	for _, t := range tiles {
 		id, size, sized := strings.Cut(t, ":")
 		// A tile this server doesn't know (a newer app) is left out, not refused.
-		if !(slices.Contains(homeTiles, id) || convoTile.MatchString(id) || configuredTile.MatchString(id)) {
+		if !(slices.Contains(homeTiles, id) || convoTile.MatchString(id) || configuredTile.MatchString(id) || (appTile.MatchString(id) && len(id) <= 260)) {
 			continue
 		}
 		if sized && !slices.Contains(tileSizes, size) && !gridSize.MatchString(size) {
