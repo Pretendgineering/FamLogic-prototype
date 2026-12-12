@@ -45,6 +45,11 @@ import java.util.Date
 /** The Feed tile's way to open the feed beside Home (each ask turns to it once). */
 object FeedNav {
     var ask by androidx.compose.runtime.mutableIntStateOf(0)
+    /** Asks Home's pager to turn back from the feed to Home. */
+    var back by androidx.compose.runtime.mutableIntStateOf(0)
+    /** Home has the feed beside it (the person may see it), and whether it's showing now. */
+    var available by androidx.compose.runtime.mutableStateOf(false)
+    var showing by androidx.compose.runtime.mutableStateOf(false)
 }
 
 /**
@@ -62,7 +67,13 @@ fun HomePager(prefs: Prefs, onOpen: (AppEvent) -> Unit = {}, home: @Composable (
     androidx.activity.compose.BackHandler(pager.currentPage == 0) { scope.launch { pager.animateScrollToPage(1) } }
     // The Feed tile asks for the feed: turn to it.
     androidx.compose.runtime.LaunchedEffect(FeedNav.ask) { if (FeedNav.ask > 0) pager.animateScrollToPage(0) }
-    HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = !HomeEditor.arranging, beyondViewportPageCount = 0) { page ->
+    androidx.compose.runtime.LaunchedEffect(FeedNav.back) { if (FeedNav.back > 0) pager.animateScrollToPage(1) }
+    androidx.compose.runtime.SideEffect { FeedNav.available = true; FeedNav.showing = pager.currentPage == 0 }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { FeedNav.available = false; FeedNav.showing = false } }
+    // The pager doesn't take swipes itself: the screen's sideways swipe (HomeShell) turns to the feed
+    // and back, and goes on to the next or previous section past it, so no swipe is ever swallowed
+    // at the pager's end.
+    HorizontalPager(pager, Modifier.fillMaxSize(), userScrollEnabled = false, beyondViewportPageCount = 0) { page ->
         if (page == 1) home() else FeedScreen(prefs, visible = pager.currentPage == 0, onOpen = onOpen)
     }
 }

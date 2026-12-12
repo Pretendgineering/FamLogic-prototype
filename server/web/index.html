@@ -324,7 +324,7 @@
       <label>Joining as <select id="invite-access">
         <option value="parent">Parent</option>
         <option value="older_child">Older child (may use a password)</option>
-        <option value="younger_child">Younger child (no password: a join code)</option>
+        <option value="younger_child">Younger child (no password: a member code)</option>
         <option value="grandparent">Grandparent (the app, without parents' controls)</option>
       </select></label>
       <label id="invite-circle-label">Group <select id="invite-circle"></select></label>
@@ -335,7 +335,8 @@
       <p id="result-text">Send this link to their phone. It works once and expires in a few days.</p>
       <div class="copy"><input id="invite-link" readonly><button type="button" id="copy-link">Copy</button></div>
       <div class="qr"><img id="invite-qr" alt="QR code of the link"><p class="muted small">Or scan this with their phone's camera.</p></div>
-      <p class="muted">Or in the app, enter server <code id="invite-server"></code> and code <code id="invite-code"></code>.</p>
+      <div class="member-code" id="member-code-box"><span id="code-label">Code</span> <code id="invite-code"></code><button type="button" id="copy-code" class="tonal" aria-label="Copy the code">Copy</button></div>
+      <p class="muted" id="code-how">Or in the app, enter server <code id="invite-server"></code> and this code.</p>
       <div class="row"><button type="button" data-close>Done</button></div>
     </div>
   </dialog>

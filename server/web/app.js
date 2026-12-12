@@ -4,7 +4,7 @@
 const $ = (sel) => document.querySelector(sel);
 
 // ---- appearance: this browser's palette and light/dark (the same palettes as the app) ----
-const THEMES = [["dracula", "Default"], ["hannah", "Hannah's Theme"], ["forest", "Hobbit Door"], ["ocean", "Boring Blue"], ["paper", "Lofi Cabin"], ["noir", "Logic Noir"], ["orange", "Suspicious Orange"], ["chill", "And Chill"], ["nightshift", "Night Shift"], ["gamer", "Gamer Mode"], ["couch", "Grandma's Couch"], ["contrast", "High contrast"]];
+const THEMES = [["dracula", "Default"], ["forest", "Hobbit Door"], ["ocean", "Boring Blue"], ["paper", "Lofi Cabin"], ["noir", "Logic Noir"], ["orange", "Suspicious Orange"], ["chill", "And Chill"], ["nightshift", "Night Shift"], ["gamer", "Gamer Mode"], ["couch", "Grandma's Couch"], ["contrast", "High contrast"], ["hannah", "Hannah's Theme"]];
 // Each theme's little story and its look in three colors (dark background, main, second), for the picker.
 const THEME_INFO = {"dracula": {"d": "Soft dusky purples with gentle pink, cyan and green.", "c": ["#302d3c", "#b8a3e3", "#e3a3c8"]}, "hannah": {"d": "Sea glass, somewhere between blue and green, with tasteful gold.", "c": ["#182b2e", "#6cc5c9", "#d9b45a"]}, "forest": {"d": "Deep round-door green with a brass knob.", "c": ["#16271a", "#4f9a5e", "#d4a64a"]}, "ocean": {"d": "Cool, calm, perfectly sensible blues.", "c": ["#202c37", "#7fb8e0", "#8fd3c0"]}, "paper": {"d": "Cream, wood and a deep red: beats to relax to.", "c": ["#30251f", "#d98c7a", "#c9b27c"]}, "noir": {"d": "Black, white and grays. Only what needs color keeps it.", "c": ["#121212", "#e0e0e0", "#bdbdbd"]}, "orange": {"d": "Dark gray and a very familiar orange. You know the one.", "c": ["#271d10", "#ff9000", "#ffb347"]}, "chill": {"d": "Near-black and a streaming-service red.", "c": ["#271314", "#e50914", "#b3b3b3"]}, "nightshift": {"d": "Warm amber on deep brown, easy on the eyes at 2 am.", "c": ["#2f2215", "#ffb347", "#e08a5a"]}, "gamer": {"d": "Black with magenta and cyan: RGB keyboard energy.", "c": ["#200d24", "#ff2bd6", "#00e5ff"]}, "couch": {"d": "Dusty rose and olive on cream, like a floral sofa.", "c": ["#342829", "#e0a3b2", "#b8c27a"]}, "contrast": {"d": "Black and white with strong accents, for bright rooms and easier reading.", "c": ["#000000", "#ffd400", "#7fe0ff"]}};
 const darkQuery = matchMedia("(prefers-color-scheme: dark)");
@@ -1081,12 +1081,19 @@ $("#icon-save").addEventListener("click", async () => {
   } catch (err) { alert(err.message); }
 });
 
+// A member code signs an existing person in on a new device as themselves (their lists, points and
+// settings come with them); it isn't an invite for someone new. One use, a few days, and making a new
+// one stops the old one working.
 async function resetSignIn(m) {
-  if (!confirm(`Make a one-time link that lets ${m.name} choose a new password and sign in on a phone? Any older reset link for them stops working.`)) return;
+  const kid = m.access === "younger_child";
+  if (!confirm(kid ? `Make a new member code for ${m.name}? Any older code for them stops working.`
+    : `Make a member code that lets ${m.name} choose a new password and sign in on a device? Any older code for them stops working.`)) return;
   try {
     const inv = await api("POST", `/api/admin/members/${encodeURIComponent(m.id)}/reset`);
-    showLink(inv, `Sign-in reset for ${m.name}`,
-      `Send this link to ${m.name}. It lets them choose a new password and sign in on their phone, keeping their place in the family. It works once and expires in a few days.`);
+    showLink(inv, `Member code for ${m.name}`,
+      kid ? `On ${m.name}'s new device, open FamLogic, enter this server and the member code. It signs in as ${m.name}, with everything they had, not as someone new. It works once and expires in a few days.`
+        : `On ${m.name}'s device, open FamLogic, enter this server and the member code (or open the link). They choose a new password and keep their place in the family. It works once and expires in a few days.`,
+      true);
     refresh();
   } catch (err) { alert(err.message); }
 }
@@ -1134,9 +1141,11 @@ $("#invite-form").addEventListener("submit", async (e) => {
   }
 });
 // Shows a freshly made invite or reset link in the dialog.
-function showLink(inv, title, text) {
+function showLink(inv, title, text, member) {
   $("#result-title").textContent = title;
   $("#result-text").textContent = text;
+  $("#code-label").textContent = member ? "Member code" : "Invite code";
+  $("#copy-code").textContent = "Copy";
   $("#invite-link").value = inv.link;
   $("#invite-code").textContent = inv.code;
   $("#invite-server").textContent = new URL(inv.link).origin;
@@ -1154,6 +1163,12 @@ function showLink(inv, title, text) {
   $("#invite-result").hidden = false;
   if (!dialog.open) dialog.showModal();
 }
+
+$("#copy-code").addEventListener("click", async () => {
+  await copy($("#invite-code").textContent);
+  $("#copy-code").textContent = "Copied";
+  setTimeout(() => ($("#copy-code").textContent = "Copy"), 1500);
+});
 
 $("#copy-link").addEventListener("click", async () => {
   await copy($("#invite-link").value);
@@ -1244,7 +1259,7 @@ let myTasksDrawn = "";
 let myTasksFilter = "all";
 
 async function renderTasks(box, force = false) {
-  const tabs = [["mine", "To-dos"], ["todos", "Checklists"], ["chores", "Chores"], ["routines", "Routines"]]
+  const tabs = [["mine", "Tasks"], ["todos", "Checklists"], ["chores", "Chores"], ["routines", "Routines"]]
     .filter(([k]) => (k === "mine" ? !!me.member : moduleOn(k)));
   if (!tabs.length) { box.replaceChildren(el("p", { class: "muted" }, "Nothing here for you.")); return; }
   if (!tabs.some(([k]) => k === tasksTab)) setTasksTab(tabs[0][0]);
@@ -1254,17 +1269,24 @@ async function renderTasks(box, force = false) {
     body = el("div", { class: "tasks-body" });
     box.replaceChildren(bar, body);
   }
-  // One header line, like the other modules: what's showing on the left, and a filter button at the
-  // top right whose menu holds what the two rows of buttons did (which part, and what Mine shows).
+  // Four tabs along the top (Tasks · Checklists · Chores · Routines), Tasks first; on Tasks, a filter
+  // button at the top right narrows it to one kind.
   const names = Object.fromEntries(tabs);
-  const kinds = [["all", "Everything"], ...TASK_PARTS.filter((k) => moduleOn(k)).map((k) => [k, names[k] || k])];
+  const kindNames = { todos: "Checklist items", chores: "Chores", routines: "Routine steps" };
+  const kinds = [["all", "Everything"], ...TASK_PARTS.filter((k) => moduleOn(k)).map((k) => [k, kindNames[k] || names[k] || k])];
   const narrowed = tasksTab === "mine" && myTasksFilter !== "all";
-  const groups = [{ title: "Show", items: tabs.map(([k, t]) => [k, t]), on: tasksTab, pick: (k) => { if (k !== tasksTab) { setTasksTab(k); renderTasks(box, true); } } }];
-  if (tasksTab === "mine" && kinds.length > 2) groups.push({ title: "In Mine", items: kinds.map(([k, t]) => [k, k === "all" ? t : t + " only"]), on: myTasksFilter,
-    pick: (k) => { myTasksFilter = k; renderTasks(box, true); } });
-  bar.replaceChildren(
-    el("h2", { class: "tasks-showing" }, names[tasksTab] + (narrowed ? " · " + (names[myTasksFilter] || myTasksFilter) : "")),
-    tabs.length > 1 || groups.length > 1 ? filterMenu(groups, narrowed) : "");
+  const groups = tasksTab === "mine" && kinds.length > 2 ? [{ title: "On Tasks", items: kinds.map(([k, t]) => [k, k === "all" ? t : t + " only"]), on: myTasksFilter,
+    pick: (k) => { myTasksFilter = k; renderTasks(box, true); } }] : [];
+  const pick = (k) => { if (k !== tasksTab) { setTasksTab(k); renderTasks(box, true); } };
+  const tabBar = el("div", { class: "tasks-tabs", role: "tablist", "aria-label": "Tasks" }, ...tabs.map(([k, t]) => el("button", {
+    type: "button", role: "tab", class: "tasks-tab", "aria-selected": String(k === tasksTab), tabindex: k === tasksTab ? "0" : "-1", onclick: () => pick(k),
+    onkeydown: (ev) => {
+      const i = tabs.findIndex(([x]) => x === k), j = ev.key === "ArrowRight" ? i + 1 : ev.key === "ArrowLeft" ? i - 1 : -9;
+      if (j === -9 || !tabs[(j + tabs.length) % tabs.length]) return;
+      ev.preventDefault(); pick(tabs[(j + tabs.length) % tabs.length][0]);
+      requestAnimationFrame(() => box.querySelector('.tasks-tab[aria-selected="true"]')?.focus());
+    } }, t)));
+  bar.replaceChildren(tabs.length > 1 ? tabBar : el("h2", { class: "tasks-showing" }, names[tasksTab]), groups.length ? filterMenu(groups, narrowed) : "");
   // A new tab starts from an empty page, so one part never lingers on another's.
   if (body.dataset.module !== tasksTab) {
     body.dataset.module = tasksTab;
@@ -1325,7 +1347,7 @@ async function renderMyTasks(box, force = false) {
     for (const l of lists.lists || []) {
       for (const it of l.items || []) {
         if (it.done || it.notYet || !(l === own || it.who === meId || (l.each && !it.who && (l.who || []).includes(meId)))) continue;
-        rows.push({ kind: "todos", sort: it.due || "9999", title: it.text, sub: [l === own ? "My to-dos" : l.title, it.due ? "due " + it.due : ""].filter(Boolean).join(" · "),
+        rows.push({ kind: "todos", sort: it.due || "9999", title: it.text, sub: [l === own ? "My tasks" : l.title, it.due ? "due " + it.due : ""].filter(Boolean).join(" · "),
           tick: () => act("POST", `/api/lists/${l.id}/items/${encodeURIComponent(it.id)}`, { done: true }) });
       }
     }
@@ -1351,7 +1373,8 @@ async function renderMyTasks(box, force = false) {
   }
   rows.sort((a, b) => a.sort.localeCompare(b.sort));
   // New To-Do (on my own list) and New List.
-  const text = el("input", { placeholder: "A new to-do for me, e.g. Call the dentist", maxlength: "200", "aria-label": "New to-do" });
+  // A quick task: just for me (on my own list, nobody tagged), no due date, until I tick it.
+  const text = el("input", { placeholder: "A new task, e.g. Call the dentist", maxlength: "200", "aria-label": "New task" });
   const add = el("form", { class: "row my-add" }, text, el("button", { type: "submit" }, "Add"));
   add.addEventListener("submit", async (ev) => {
     ev.preventDefault();
@@ -1371,6 +1394,7 @@ async function renderMyTasks(box, force = false) {
       box.addEventListener("change", r.tick);
       return el("li", {}, box, el("div", { class: "grow" }, el("div", { class: "title" }, r.title), el("div", { class: "sub" }, r.sub)));
     })) : el("p", { class: "muted" }, "Nothing to do right now."));
+  box.querySelector(":scope > ul.list")?.classList.add("task-cards");
 }
 
 // Addresses use the modules' current names; the internal ids (and old bookmarks) stay as they were.
@@ -2591,7 +2615,7 @@ const FAMILY_GROUPS = {
   parent: ["Adults", "Everything for themselves; others' personal things only when shared with them."],
   grandparent: ["Grandparents", "The app for themselves, with bigger buttons if they like. No admin pages."],
   older_child: ["Older children", "Sign in with a password. A parent sets what they can use."],
-  younger_child: ["Younger children", "Sign in with a join code from a parent. A parent sets what they can use."],
+  younger_child: ["Younger children", "Sign in with a member code from a parent. A parent sets what they can use."],
   dependent: ["Not using the app", "Babies and others without an account: tagged and in profiles, but they don't sign in."],
 };
 const ACCESS_LABELS = { display: "Family display", admin: "Admin", parent: "Parent", grandparent: "Grandparent", older_child: "Older child", younger_child: "Younger child", dependent: "Doesn't use the app" };
@@ -2660,7 +2684,7 @@ function renderFamily() {
       isAdmin() ? moreButton(`Options for ${m.name}`, [
         ["Rename…", () => rename(m)],
         ["Icon and color…", () => openIconPicker(m)],
-        ...(access === "dependent" ? [] : [[access === "younger_child" ? "New join code…" : "Reset sign-in…", () => resetSignIn(m)]]),
+        ...(access === "dependent" ? [] : [[access === "younger_child" ? "New member code…" : "Member code (new password)…", () => resetSignIn(m)]]),
         "-",
         ["Remove from server…", () => removeMember(m), "danger"],
       ]) : null);
@@ -3428,7 +3452,7 @@ function renderDevices() {
     devs.forEach((d, i) => {
       const out = el("button", { type: "button", class: "secondary" }, "Sign out");
       out.addEventListener("click", async () => {
-        if (!confirm(m.access === "display" ? `Sign out ${m.name}? Pair it again with a new display code.` : `Sign out ${m.name}'s ${kindName(d.kind).toLowerCase()}? They can sign in again with their password (or a new join code).`)) return;
+        if (!confirm(m.access === "display" ? `Sign out ${m.name}? Pair it again with a new display code.` : `Sign out ${m.name}'s ${kindName(d.kind).toLowerCase()}? They can sign in again with their password (or a new member code).`)) return;
         try { await api("DELETE", `/api/admin/members/${m.id}/devices/${d.id}`); await refresh(); } catch (err) { alert(err.message); }
       });
       rows.push(el("li", {}, i === 0 ? avatarOf(m) : el("div", { class: "avatar-space" }),

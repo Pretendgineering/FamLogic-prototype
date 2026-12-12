@@ -1,5 +1,6 @@
 package io.github.pretendgineering.famlogic
 
+import androidx.compose.animation.core.animateTo
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -1235,9 +1236,19 @@ private fun TileBoard(
                     initialVelocity < -400f -> kotlin.math.ceil(page) - 1
                     else -> kotlin.math.round(page)
                 } * pageStride
+                val to = target.coerceIn(0f, scroll.maxValue.toFloat())
+                // Already on that page (one page, or the first or last): nothing to move. Hand the
+                // speed back, so a pull past the end settles at once instead of being animated in place.
+                if (kotlin.math.abs(to - now) < 1f) return initialVelocity
                 var last = now
-                androidx.compose.animation.core.animate(now, target.coerceIn(0f, scroll.maxValue.toFloat()), initialVelocity) { v, _ -> scrollBy(v - last); last = v }
-                return 0f
+                var left = 0f
+                androidx.compose.animation.core.AnimationState(now, initialVelocity).animateTo(to, sequentialAnimation = true) {
+                    val want = value - last
+                    val used = scrollBy(want)
+                    last += used
+                    if (kotlin.math.abs(want - used) > .5f) { left = velocity; cancelAnimation() } // ran into an end
+                }
+                return left
             }
         }
     }
@@ -1579,7 +1590,13 @@ private fun TileBoard(
     ) {
         val line = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .7f)
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll, flingBehavior = if (pageRows > 0 && edit == null) snap else null).padding(pad).padding(bottom = DRAWER_HEIGHT * arranging),
+            Modifier.fillMaxSize().verticalScroll(
+                scroll,
+                // In pages, Home holds still at its ends rather than stretching (the stretch could be left
+                // standing when a pull was cut short); free scrolling keeps the phone's usual stretch.
+                overscrollEffect = if (pageRows > 0) null else androidx.compose.foundation.rememberOverscrollEffect(),
+                flingBehavior = if (pageRows > 0 && edit == null) snap else null,
+            ).padding(pad).padding(bottom = DRAWER_HEIGHT * arranging),
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
             // The grid: columns of equal width, rows of [unit] height; each tile spans its size.

@@ -306,16 +306,32 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
         val minEdge = with(density) { 24.dp.toPx() }
         val edgeL = WindowInsets.systemGestures.getLeft(density, layoutDir).toFloat().coerceAtLeast(minEdge)
         val edgeR = WindowInsets.systemGestures.getRight(density, layoutDir).toFloat().coerceAtLeast(minEdge)
-        val previewFor = { dx: Float ->
+        // On Home, the family feed sits to Home's left: a swipe right turns to it, a swipe left from it
+        // comes back to Home; past those, swipes go on to the other sections as everywhere else.
+        val feedTurn = { dx: Float, header: Boolean ->
+            when {
+                header || current != Tab.Home || !FeedNav.available -> 0
+                dx > swipeAt && !FeedNav.showing -> 1
+                dx < -swipeAt && FeedNav.showing -> -1
+                else -> 0
+            }
+        }
+        // (A swipe along the header always goes to the next or previous section.)
+        val previewFor = { dx: Float, header: Boolean ->
             val i = shown.indexOf(current)
             val j = if (dx < -swipeAt) i + 1 else if (dx > swipeAt) i - 1 else i
-            shown.getOrNull(j)?.takeIf { i >= 0 && j != i }
+            shown.getOrNull(j)?.takeIf { i >= 0 && j != i && feedTurn(dx, header) == 0 }
         }
         val headerHeld = androidx.compose.runtime.remember { booleanArrayOf(false) }
-        val finishSwipe = {
+        val finishSwipe = { header: Boolean ->
             val to = preview
+            val turn = feedTurn(swipeDx, header)
             swipeDx = 0f; preview = null
-            if (to != null && to != current) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(to) }
+            when {
+                turn > 0 -> { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); FeedNav.ask++ }
+                turn < 0 -> { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); FeedNav.back++ }
+                to != null && to != current -> { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); onTab(to) }
+            }
         }
         Box(
             Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
@@ -336,7 +352,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                                 val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
                                 if (HomeEditor.arranging) break // a held tile started arranging
                                 if (!ch.pressed) {
-                                    if (dragging) finishSwipe()
+                                    if (dragging) finishSwipe(true)
                                     break
                                 }
                                 val d = ch.positionChange()
@@ -350,7 +366,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                                     swipeDx += d.x
                                 }
                                 ch.consume()
-                                preview = previewFor(swipeDx)
+                                preview = previewFor(swipeDx, true)
                             }
                         } finally {
                             headerHeld[0] = false
@@ -363,13 +379,13 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
                     detectHorizontalDragGestures(
                         onDragStart = { if (!headerHeld[0]) swipeDx = 0f },
                         onDragCancel = { if (!headerHeld[0]) { swipeDx = 0f; preview = null } },
-                        onDragEnd = { if (!headerHeld[0]) finishSwipe() },
+                        onDragEnd = { if (!headerHeld[0]) finishSwipe(false) },
                     ) { change, dx ->
                         if (headerHeld[0]) return@detectHorizontalDragGestures
                         if (HomeEditor.arranging) { swipeDx = 0f; preview = null; return@detectHorizontalDragGestures }
                         change.consume()
                         swipeDx += dx
-                        preview = previewFor(swipeDx)
+                        preview = previewFor(swipeDx, false)
                     }
                 },
         ) {

@@ -722,6 +722,8 @@ dialog h2 { font-family: var(--serif); font-size: 1.35rem; text-transform: none;
 dialog select { width: 100%; }
 .copy { display: flex; gap: .5rem; align-items: center; }
 .copy input { margin: 0; }
+.member-code { display: inline-flex; gap: .6rem; align-items: center; padding: .45rem .7rem; border: 1px solid var(--line, #ccc); border-radius: 10px; margin: .6rem 0 .2rem; }
+.member-code code { font-size: 1.25rem; letter-spacing: .08em; user-select: all; }
 .qr { text-align: center; margin-top: .75rem; }
 .qr img { width: 200px; height: 200px; image-rendering: pixelated; background: #fff; padding: 8px; border-radius: 14px; box-shadow: var(--shadow); }
 #circles-checks label { display: flex; align-items: center; gap: .6rem; margin: .45rem 0; }
@@ -1708,6 +1710,11 @@ button.danger-btn:hover { background: color-mix(in srgb, var(--danger) 12%, tran
 .my-filter .toggle:not(:has(.avatar)) { padding: 2px 12px; font-size: .85rem; }
 .tasks-head { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; }
 .tasks-head .tasks-showing { margin: 0; font-size: 1.2rem; flex: 1; }
+.tasks-tabs { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+.tasks-head .tasks-tab, .tasks-head .tasks-tab:hover { background: transparent; box-shadow: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; padding: 6px 10px; color: var(--muted, inherit); font-weight: 600; }
+.tasks-head .tasks-tab[aria-selected="true"] { color: inherit; border-bottom-color: var(--accent, currentColor); }
+.tasks-tab:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+ul.task-cards > li { border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 14px; padding: 10px 12px; margin: 0 0 8px; }
 .filter-wrap { position: relative; }
 .filter-btn { display: inline-flex; align-items: center; gap: 6px; }
 .filter-btn .filter-icon svg { width: 18px; height: 18px; display: block; }
@@ -1971,3 +1978,9 @@ html.home-paged-doc:has(.page.home-paged:not([hidden])) { scroll-snap-type: y pr
 .home-dots span.on { opacity: .85; }
 .home-mode { display: inline-flex; align-items: center; gap: 6px; }
 .page.home-paged > .page-head { scroll-snap-align: start; }
+@media (max-width: 520px) {
+  .tasks-head { flex-wrap: wrap; }
+  .tasks-tabs { flex: 1 1 100%; flex-wrap: nowrap; justify-content: space-between; }
+  .tasks-head .tasks-tab { padding: 6px 4px; }
+  .tasks-head > :not(.tasks-tabs) { margin-left: auto; }
+}
