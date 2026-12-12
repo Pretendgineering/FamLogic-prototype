@@ -109,7 +109,7 @@ object Access {
         "chat" to "Chat", "calendar" to "Calendar",
         "todos" to "Checklists", "chores" to "Chores", "tasks" to "Tasks",
         "meals" to "Meals", "display" to "Family Display",
-        "agents" to "Steward", "sos" to "SOS", "checkin" to "Check In",
+        "agents" to "Steward", "sos" to "SOS", "checkin" to "Check In", "apps" to "Apps", "folder" to "App folder",
         "steward" to "Steward", "routines" to "Routines", "nudges" to "Nudges",
         "ride" to "Pickup", "convo.new" to "Chat Shortcut",
         "outings" to "Health", "garage" to "Vehicles", "ledger" to "Budget",

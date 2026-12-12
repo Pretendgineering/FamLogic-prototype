@@ -71,6 +71,9 @@ enum class Palette(val id: String, val title: String, val description: String) {
     /** Its look in three colors (dark background, main and second color), for the picker. */
     val swatches: Triple<Long, Long, Long> get() = tokens(this, true).let { Triple(it.background, it.accent, it.secondary) }
 
+    /** For a family display's board: background, card, text, accent and the text on the accent. */
+    fun board(dark: Boolean): List<Long> = tokens(this, dark).let { listOf(it.background, it.surface, it.text, it.accent, it.onAccent) }
+
     companion object {
         /** In the order the pickers show them: Hannah's Theme last. */
         val shown: List<Palette> get() = entries.filter { it != Hannah } + Hannah

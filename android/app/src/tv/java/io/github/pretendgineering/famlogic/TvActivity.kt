@@ -464,6 +464,10 @@ private class TvConfig(context: Context) {
         save(order.take(6))
     }
     fun changeEdges(n: Int) { edges = n.coerceIn(0, 10); sp.edit().putInt("edges", edges).apply() }
+    /** The board's colors: "sun" (they follow the day, the usual) or one of the app's themes. */
+    var colors by mutableStateOf(sp.getString("colors", "sun").orEmpty())
+        private set
+    fun changeColors(id: String) { colors = id; sp.edit().putString("colors", id).apply() }
     private fun save(list: List<String>) { apps = list; sp.edit().putString("apps", list.joinToString(",")).apply() }
     private fun shown() = (apps ?: emptyList()).take(slots).toMutableList().also { while (it.size < slots) it += "" }
 
@@ -802,7 +806,9 @@ private fun TvBoard(prefs: Prefs, config: TvConfig) {
     val ink by animateColorAsState(if (dark < .5f) DAY_TEXT else NIGHT_TEXT, tween(4000), label = "ink")
     // The accent: a deep purple on the light daytime board, a soft lavender at night.
     val accent by animateColorAsState(if (dark < .5f) Color(0xFF5B4596) else Color(0xFFB8A9E8), tween(4000), label = "accent")
-    val look = Look(bg, card, ink, ink.copy(alpha = .65f), accent, if (dark < .5f) Color.White else Color(0xFF1E1A2E))
+    val themed = Palette.entries.find { it.id == config.colors }?.board(dark >= .5f)
+    val look = if (themed != null) Look(Color(themed[0]), Color(themed[1]), Color(themed[2]), Color(themed[2]).copy(alpha = .65f), Color(themed[3]), Color(themed[4]))
+        else Look(bg, card, ink, ink.copy(alpha = .65f), accent, if (dark < .5f) Color.White else Color(0xFF1E1A2E))
     val b = board
     val modules = b?.optJSONArray("modules")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet()
     // The family's people (not displays), by id.
@@ -1693,14 +1699,20 @@ private fun TvMenu(title: String, options: List<Pair<String, () -> Unit>>, look:
             if (ok && k.action == KeyEvent.ACTION_DOWN && k.repeatCount == 0) armed = true
             ok && !armed
         }, contentAlignment = Alignment.Center) {
-            Column(Modifier.widthIn(min = 360.dp, max = 520.dp).clip(RoundedCornerShape(28.dp)).background(look.bg).padding(24.dp)) {
+            // A long menu (a list of apps) uses most of the screen's height and a wider box, so it
+            // isn't a small strip to scroll through.
+            BoxWithConstraints(Modifier.fillMaxSize().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+            val long = options.size > 7
+            val listMax = (maxHeight - 110.dp).coerceAtLeast(240.dp)
+            Column(Modifier.widthIn(min = 360.dp, max = if (long) 720.dp else 520.dp).clip(RoundedCornerShape(28.dp)).background(look.bg).padding(24.dp)) {
                 Text(title, color = look.ink, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 26.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(12.dp))
-                LazyColumn(Modifier.heightIn(max = 380.dp), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(6.dp)) {
+                LazyColumn(Modifier.heightIn(max = listMax), verticalArrangement = Arrangement.spacedBy(6.dp), contentPadding = PaddingValues(6.dp)) {
                     itemsIndexed(options) { i, (label, act) ->
                         MenuRow(label, look, if (i == 0) Modifier.focusRequester(focus) else Modifier) { act(); onDismiss() }
                     }
                 }
+            }
             }
         }
     }
@@ -2011,6 +2023,14 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
             }
             item { Heading("The screen", look) }
             item {
+                // The app's themes, with Hannah's last; a kids' tablet shows the children's names for them.
+                val child = LauncherDevice.mode(context) == LauncherMode.Kids
+                val name = Palette.entries.find { it.id == config.colors }?.label(child) ?: "Sun and moon"
+                SettingRow("Colors", "$name. Sun and moon follows the time of day.", look) {
+                    TvButton("Change", look) { sheet = "colors" }
+                }
+            }
+            item {
                 SettingRow("Fit to the screen", "If the TV cuts off the edges, draw further in: ${config.edges}%.", look) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TvButton("Less", look, Modifier.focusRequester(fitLess), enabled = config.edges > 0) { fitUsed = fitLess; config.changeEdges(config.edges - 1) }
@@ -2026,6 +2046,15 @@ private fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set<
     var pin by remember { mutableStateOf("") }
     var pinError by remember { mutableStateOf("") }
     when (sheet) {
+        "colors" -> TvSheet("Colors", look, { sheet = null }) { first ->
+            val child = LauncherDevice.mode(context) == LauncherMode.Kids
+            val choices = listOf("sun" to "Sun and moon") + Palette.shown.map { it.id to it.label(child) }
+            choices.forEachIndexed { i, (id, label) ->
+                item(key = "c$id") {
+                    MenuRow((if (config.colors == id) "✓  " else "     ") + label, look, if (i == 0) Modifier.focusRequester(first) else Modifier) { config.changeColors(id) }
+                }
+            }
+        }
         "mode" -> TvSheet("Mode", look, { sheet = null }) { first ->
             val now = LauncherDevice.mode(context) ?: LauncherMode.Tv
             LauncherMode.offered(now).forEachIndexed { i, m ->

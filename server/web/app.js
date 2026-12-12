@@ -5250,6 +5250,16 @@ async function renderLists(box, force = false) {
   }
   if (box.dataset.module !== "todos") return; // the page changed while loading
   if (adminMode && !data.canAdminMode) setAdminMode(false);
+  // Your own checklist leads (after anything pinned) until you drag it somewhere else.
+  {
+    const meId = (me.member || {}).id, lists = data.lists || [];
+    const at = lists.findIndex((l) => l.personal && (l.who || [])[0] === meId);
+    if (at > 0 && !(data.order || []).includes(lists[at].id)) {
+      const [own] = lists.splice(at, 1);
+      const to = own.pinned ? 0 : lists.findIndex((l) => !l.pinned);
+      lists.splice(to < 0 ? lists.length : to, 0, own);
+    }
+  }
   const sig = JSON.stringify([data, listOpen, listItemEditing]);
   if (!force && sig === listsDrawn && box.childElementCount) return;
   listsDrawn = sig;
@@ -5617,8 +5627,8 @@ async function renderLists(box, force = false) {
       el("button", { type: "button", class: "link", onclick: () => setAdminMode(true, true) }, "Admin Mode"), ": also see and manage children's own checklists (not teens').");
   // The list builder on the left, the lists themselves (each kind) on the right.
   box.replaceChildren(...(modeBar ? [modeBar] : []), data.canEdit
-    ? el("div", { class: "two-pane lists-panes" }, el("div", { class: "panel" }, el("h2", {}, "Make a checklist"), make), el("div", {}, ...sharedCol, ...todoCol))
-    : el("div", { class: "two-pane" }, el("div", {}, ...sharedCol), el("div", {}, ...todoCol)));
+    ? el("div", { class: "two-pane lists-panes" }, el("div", { class: "panel" }, el("h2", {}, "Make a checklist"), make), el("div", {}, ...todoCol, ...sharedCol))
+    : el("div", { class: "two-pane" }, el("div", {}, ...todoCol), el("div", {}, ...sharedCol)));
 }
 
 // Calendar: the family calendar (Markdown notes in Calendar/; CalDAV for phones).

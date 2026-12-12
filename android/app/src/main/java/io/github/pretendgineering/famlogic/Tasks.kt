@@ -8,7 +8,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.BadgedBox
@@ -38,6 +37,10 @@ import androidx.compose.ui.text.input.ImeAction
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -64,6 +67,7 @@ fun taskPartName(t: Tab): String = when (t) {
  * along the top; each is the same screen it always was. The status bar's space is taken here, so
  * each part's own top bar sits right under the tabs.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun TasksScreen(prefs: Prefs, parts: List<Tab>) {
     if (parts.isEmpty()) return
@@ -89,16 +93,33 @@ fun TasksScreen(prefs: Prefs, parts: List<Tab>) {
             wasOffline = false
         }
     }
-    // One header, like every other module's: each part's own bar, with the filter button at its top
-    // right (Mine, To-Do, Chores, Routines, and what Mine shows) instead of rows of buttons.
-    val filter: (@Composable () -> Unit)? = if (parts.size > 1 || hasMine) ({ TasksFilterButton(parts, hasMine, mine, part) }) else null
-    CompositionLocalProvider(LocalTasksFilter provides filter) {
-        if (mine) MyTasks(prefs, parts)
-        else when (part) {
-            Tab.Lists -> ListsScreen(prefs)
-            Tab.Chores -> ChoreBoardScreen(prefs)
-            Tab.Routines -> RoutinesScreen(prefs)
-            else -> {}
+    // Four tabs along the top (Tasks, Checklists, Chores, Routines; Tasks first), then the part's own
+    // bar. On Tasks, a filter button at the top right narrows it to one kind.
+    val tabs = buildList { if (hasMine) add(null); addAll(parts) }
+    val filter: (@Composable () -> Unit)? = if (mine && parts.size > 1) ({ TasksFilterButton(parts) }) else null
+    Column(Modifier.fillMaxSize()) {
+        if (tabs.size > 1) androidx.compose.material3.PrimaryTabRow(
+            selectedTabIndex = tabs.indexOf(if (mine) null else part).coerceAtLeast(0),
+            modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars),
+        ) {
+            tabs.forEach { t ->
+                androidx.compose.material3.Tab(
+                    selected = if (t == null) mine else !mine && t == part,
+                    onClick = { if (t == null) TasksNav.mine = true else { TasksNav.part = t; TasksNav.mine = false } },
+                    text = { Text(if (t == null) "Tasks" else taskPartName(t), maxLines = 1, softWrap = false) },
+                )
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().then(if (tabs.size > 1) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) {
+            CompositionLocalProvider(LocalTasksFilter provides filter) {
+                if (mine) MyTasks(prefs, parts)
+                else when (part) {
+                    Tab.Lists -> ListsScreen(prefs)
+                    Tab.Chores -> ChoreBoardScreen(prefs)
+                    Tab.Routines -> RoutinesScreen(prefs)
+                    else -> {}
+                }
+            }
         }
     }
 }
@@ -107,14 +128,14 @@ fun TasksScreen(prefs: Prefs, parts: List<Tab>) {
 val LocalTasksFilter = staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
 
 /**
- * The filter button at the top right of Tasks: a menu of what to show (Mine, or one part), and on
- * Mine, which kinds. It's highlighted while Mine is narrowed to one kind, so a filter is never hidden.
+ * The filter button at the top right of the Tasks tab: everything, or one kind only. It's
+ * highlighted while narrowed, so a filter is never hidden.
  */
 @Composable
-private fun TasksFilterButton(parts: List<Tab>, hasMine: Boolean, mine: Boolean, part: Tab) {
+private fun TasksFilterButton(parts: List<Tab>) {
     var open by remember { mutableStateOf(false) }
-    val narrowed = mine && TasksNav.mineShows != null
-    val showing = if (mine) "To-dos" + (TasksNav.mineShows?.let { ", ${taskPartName(it)} only" } ?: "") else taskPartName(part)
+    val narrowed = TasksNav.mineShows != null
+    val showing = "Tasks" + (TasksNav.mineShows?.let { ", ${taskPartName(it)} only" } ?: "")
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = "Filter: showing $showing" }) {
             BadgedBox(badge = { if (narrowed) Badge() }) {
@@ -128,12 +149,8 @@ private fun TasksFilterButton(parts: List<Tab>, hasMine: Boolean, mine: Boolean,
                 onClick = { pick(); open = false },
                 modifier = Modifier.semantics { selected = on },
             )
-            Text("Show", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (hasMine) Choice("To-dos", mine) { TasksNav.mine = true }
-            parts.forEach { t -> Choice(taskPartName(t), !mine && t == part, { TabIcon(t, false, 18.dp) }) { TasksNav.part = t; TasksNav.mine = false } }
-            if (mine && parts.size > 1) {
-                HorizontalDivider()
-                Text("In To-dos", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            run {
+                Text("On Tasks", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Choice("Everything", TasksNav.mineShows == null) { TasksNav.mineShows = null }
                 parts.forEach { t -> Choice("${taskPartName(t)} only", TasksNav.mineShows == t) { TasksNav.mineShows = t } }
             }
@@ -173,7 +190,7 @@ private fun MyTasks(prefs: Prefs, parts: List<Tab>) {
         if (Tab.Lists in parts && (filter == null || filter == Tab.Lists)) lists?.lists?.forEach { l ->
             l.items.filter { !it.done && !it.notYet && (l == own || it.who == me || (l.each && it.who.isEmpty() && me in l.who)) }.forEach { it ->
                 add(MyTask("l" + l.id + it.id, it.due.ifEmpty { "9999" }, it.text,
-                    listOfNotNull(if (l == own) "My to-dos" else l.title, it.due.ifEmpty { null }?.let { d -> "due $d" }).joinToString(" · ")) { api -> api.tickListItem(l.id, it.id, true) })
+                    listOfNotNull(if (l == own) "My tasks" else l.title, it.due.ifEmpty { null }?.let { d -> "due $d" }).joinToString(" · ")) { api -> api.tickListItem(l.id, it.id, true) })
             }
         }
         if (Tab.Chores in parts && (filter == null || filter == Tab.Chores) && chores != null) {
@@ -199,12 +216,12 @@ private fun MyTasks(prefs: Prefs, parts: List<Tab>) {
         if (Tab.Routines in parts) RoutinePlans.refresh(prefs)
     }
     Column(Modifier.fillMaxSize()) {
-        TopAppBar(title = { Text("To-dos") }, actions = { LocalTasksFilter.current?.invoke() })
+        TopAppBar(title = { Text("Tasks") }, actions = { LocalTasksFilter.current?.invoke() })
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // A to-do of my own, straight onto my own list.
             if (own != null && (lists.canAdd || lists.canEdit)) item(key = "add") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(adding, { adding = it.take(200) }, placeholder = { Text("A new to-do of mine") }, singleLine = true, modifier = Modifier.weight(1f),
+                    OutlinedTextField(adding, { adding = it.take(200) }, placeholder = { Text("A new task, e.g. Call the dentist") }, singleLine = true, modifier = Modifier.weight(1f),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = {
                             val t = adding.trim()

@@ -145,7 +145,21 @@ data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canA
     /** This person is an admin who can turn on Admin Mode, and whether it's on for this answer. */
     val canAdminMode: Boolean = false, val adminMode: Boolean = false,
     /** A parent, who puts points on items and lists. */
-    val canPoints: Boolean = false)
+    val canPoints: Boolean = false,
+    /** The order this person dragged their checklists into (empty: never). */
+    val order: List<String> = emptyList()) {
+    /** The lists' ids as shown: the person's own checklist leads (after pinned ones) until they drag it elsewhere. */
+    fun shownOrder(me: String): List<String> {
+        val ids = lists.map { it.id }.toMutableList()
+        val own = lists.indexOfFirst { it.personal && it.who.firstOrNull() == me }
+        if (me.isEmpty() || own <= 0 || lists[own].id in order) return ids
+        val l = lists[own]
+        ids.removeAt(own)
+        val to = if (l.pinned) 0 else lists.filter { it.id != l.id }.indexOfFirst { !it.pinned }.let { if (it < 0) ids.size else it }
+        ids.add(to, l.id)
+        return ids
+    }
+}
 
 /**
  * Admin Mode: an admin's admin authority, used only when they turn it on. Off, they're like any
@@ -195,7 +209,8 @@ suspend fun Api.lists(): ListsData {
     val o = call("GET", "/api/lists")
     val arr = o.optJSONArray("lists") ?: JSONArray()
     return ListsData((0 until arr.length()).map { parseList(arr.getJSONObject(it)) }, o.optBoolean("canEdit"), o.optBoolean("canAdd"),
-        o.optBoolean("canAdminMode"), o.optBoolean("adminMode"), o.optBoolean("canPoints"))
+        o.optBoolean("canAdminMode"), o.optBoolean("adminMode"), o.optBoolean("canPoints"),
+        o.optJSONArray("order")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty())
 }
 suspend fun Api.createList(title: String, kind: String, who: List<String>): FamilyList =
     parseList(call("POST", "/api/lists", JSONObject().put("title", title).put("kind", kind).put("who", JSONArray(who))))
@@ -327,11 +342,11 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
         val grid = rememberLazyStaggeredGridState()
         val haptics = LocalHapticFeedback.current
         // While dragging, the boxes follow this order; it's saved when the box is let go.
-        var order by remember { mutableStateOf(data.lists.map { it.id }) }
+        var order by remember { mutableStateOf(data.shownOrder(prefs.memberId)) }
         var dragging by remember { mutableStateOf<String?>(null) }
         val latest by rememberUpdatedState(data)
         // A refresh (every 15 s) brings the saved order, but never moves a box out from under a finger.
-        LaunchedEffect(data.lists) { if (dragging == null) order = data.lists.map { it.id } }
+        LaunchedEffect(data.lists) { if (dragging == null) order = data.shownOrder(prefs.memberId) }
         var dragBy by remember { mutableStateOf(Offset.Zero) }
         val shown = order.mapNotNull { id -> data.lists.find { it.id == id } } + data.lists.filter { it.id !in order }
         fun save(ids: List<String>) = scope.launch {
@@ -386,8 +401,8 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = { dragging = l.id; dragBy = Offset.Zero; haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                             onDrag = { change, amount -> change.consume(); dragBy += amount; dragTo(l.id) },
-                            onDragEnd = { dragging = null; dragBy = Offset.Zero; if (order != latest.lists.map { it.id }) save(order) },
-                            onDragCancel = { dragging = null; dragBy = Offset.Zero; order = latest.lists.map { it.id } },
+                            onDragEnd = { dragging = null; dragBy = Offset.Zero; if (order != latest.shownOrder(prefs.memberId)) save(order) },
+                            onDragCancel = { dragging = null; dragBy = Offset.Zero; order = latest.shownOrder(prefs.memberId) },
                         )
                     } else Modifier)
                     // The held box lifts and follows the finger (the gesture above isn't moved by this).

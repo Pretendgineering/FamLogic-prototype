@@ -57,6 +57,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
@@ -282,7 +285,6 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
     Scaffold(
         bottomBar = {
             androidx.compose.foundation.layout.Column {
-            if (AdminMode.on) AdminModeBanner()
             AnimatedVisibility(
                 showNav,
                 enter = slideInVertically(tween(260)) { it } + expandVertically(tween(260), expandFrom = Alignment.Top),
@@ -418,6 +420,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
         StewardBubble(if (orbRight) Alignment.BottomEnd else Alignment.BottomStart, 150.dp - drop + 10.dp)
         AssistantSheet(prefs, tileFor(current))
     }
+    if (AdminMode.on) AdminModeBadge(Modifier.align(Alignment.TopCenter))
     }
 }
 
@@ -484,6 +487,18 @@ private fun AssistantNavBar(
                             )
                         }
                     }
+                }
+                // FamLogic Launcher as this person's home screen: Apps, the last button on the bar.
+                if (LauncherPerson.active(androidx.compose.ui.platform.LocalContext.current)) Column(
+                    Modifier.width(itemW).fillMaxHeight().upright(Upright.turn).clickable(onClickLabel = "Apps") { LauncherPerson.drawerOpen = true; if (current != Tab.Home) onTab(Tab.Home) },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
+                    val ink = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .75f)
+                    Box(Modifier.size(width = 60.dp, height = 32.dp), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Apps, contentDescription = null, tint = ink, modifier = Modifier.size(if (big) 30.dp else 24.dp))
+                    }
+                    androidx.compose.foundation.text.BasicText("Apps", maxLines = 1, modifier = Modifier.padding(top = 2.dp),
+                        style = androidx.compose.ui.text.TextStyle(fontSize = if (big) 15.sp else 12.sp, color = ink))
                 }
             }
             // A small, still arrow at each end that has more sections past it, so it's plain the bar
@@ -596,17 +611,23 @@ fun TabIcon(t: Tab, on: Boolean, size: androidx.compose.ui.unit.Dp) {
 
 /** Shown on every screen while Admin Mode is on, so it's never on by accident. */
 @Composable
-private fun AdminModeBanner() {
-    androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.tertiaryContainer) {
-        androidx.compose.foundation.layout.Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+internal fun AdminModeBadge(modifier: Modifier = Modifier) {
+    // A small pill just under the status bar, over the top bar's upper edge (titles sit lower and to
+    // the left), so nothing below moves. Tap it to turn Admin Mode off.
+    var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Box(modifier.padding(top = top)) {
+        androidx.compose.material3.Surface(
+            onClick = { open = true },
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary,
+            shadowElevation = 2.dp,
+            modifier = Modifier.semantics { contentDescription = "Admin Mode is on. Tap to turn it off." },
         ) {
-            androidx.compose.material3.Text(
-                "Admin Mode is on", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onTertiaryContainer,
-            )
-            androidx.compose.material3.TextButton(onClick = { AdminMode.on = false }) { androidx.compose.material3.Text("Turn off") }
+            androidx.compose.material3.Text("Admin Mode", Modifier.padding(horizontal = 12.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium)
+        }
+        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            androidx.compose.material3.DropdownMenuItem(text = { androidx.compose.material3.Text("Turn off Admin Mode") }, onClick = { AdminMode.on = false; open = false })
         }
     }
 }

@@ -12,6 +12,7 @@ import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,14 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items as rows
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -54,6 +63,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -335,4 +345,115 @@ fun AppTile(id: String, height: Dp, wide: Int, big: Boolean) {
             Text(if (here) name else "$name (not here)", style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
         }
     }
+}
+
+/**
+ * Setting up an app folder as it's placed (or from its Edit button): a name and the apps in it,
+ * from what's installed and not hidden on this device.
+ */
+@Composable
+fun FolderTileSetup(current: String?, onSave: (String) -> Unit, onCancel: () -> Unit) {
+    val context = LocalContext.current
+    val was = current?.let { TileSetup.folder(it) }
+    var name by remember { mutableStateOf(was?.first.orEmpty()) }
+    var picked by remember { mutableStateOf(was?.second.orEmpty().toSet()) }
+    var apps by remember { mutableStateOf<List<LauncherPerson.App>?>(null) }
+    LaunchedEffect(Unit) {
+        val hidden = LauncherPerson.hidden(context)
+        apps = LauncherPerson.installed(context).filter { it.pkg !in hidden }
+    }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("App folder") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(name, { name = it.take(30) }, label = { Text("Name (\"Games\")") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("${picked.size} chosen", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val list = apps
+                if (list == null) Text("Finding apps…")
+                else if (list.isEmpty()) Text("No apps to add.")
+                else LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                    rows(list, key = { it.pkg }) { a ->
+                        val on = a.pkg in picked
+                        Row(
+                            Modifier.fillMaxWidth().toggleable(on, role = Role.Checkbox) { picked = if (it) picked + a.pkg else picked - a.pkg }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(on, onCheckedChange = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(a.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = name.isNotBlank() && picked.isNotEmpty(), onClick = {
+                // Kept in the drawer's order, so the folder reads the same everywhere.
+                val order = apps.orEmpty().map { it.pkg }
+                onSave(TileSetup.folderId(name, picked.sortedBy { order.indexOf(it).let { i -> if (i < 0) Int.MAX_VALUE else i } }))
+            }) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onCancel) { Text("Cancel") } },
+    )
+}
+
+/**
+ * An app folder on Home: its name and the first few app icons; tap opens it to choose an app.
+ * Apps no longer on the device, or hidden since, are left out (and say so if that's all of them).
+ */
+@Composable
+fun FolderTile(name: String, pkgs: List<String>, height: Dp, wide: Int, big: Boolean) {
+    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
+    val hidden = remember(open) { LauncherPerson.hidden(context) }
+    val here = remember(pkgs, hidden) { pkgs.filter { it !in hidden && LauncherPerson.isInstalled(context, it) } }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val small = if (big) 28.dp else 22.dp
+    val title = name.ifBlank { "Folder" }
+    Surface(
+        onClick = {
+            if (!LauncherPerson.isLauncherBuild) Toast.makeText(context, "Apps open from FamLogic Launcher.", Toast.LENGTH_SHORT).show()
+            else open = true
+        },
+        modifier = Modifier.fillMaxWidth().height(height).semantics { contentDescription = "$title folder, ${here.size} apps" },
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        val icons: @Composable () -> Unit = {
+            if (here.isEmpty()) Icon(Icons.Filled.Folder, contentDescription = null, Modifier.size(small * 2), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            else Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                here.take(if (wide >= 2) 4 else 2).forEach { pkg ->
+                    val bmp = remember(pkg) { with(density) { LauncherPerson.icon(context, pkg, small.roundToPx()) } }
+                    if (bmp != null) Image(bmp, contentDescription = null, Modifier.size(small))
+                    else Icon(Icons.Filled.Apps, contentDescription = null, Modifier.size(small))
+                }
+            }
+        }
+        Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            icons(); Spacer(Modifier.height(4.dp))
+            Text(title, style = if (big) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        }
+    }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(title) },
+        text = {
+            if (here.isEmpty()) Text(if (pkgs.isEmpty()) "No apps in this folder yet. Arrange Home and press Edit to add some." else "None of this folder's apps are on this device now.")
+            else LazyVerticalGrid(GridCells.Adaptive(88.dp), Modifier.heightIn(max = 420.dp)) {
+                items(here, key = { it }) { pkg ->
+                    val bmp = remember(pkg) { with(density) { LauncherPerson.icon(context, pkg, 44.dp.roundToPx()) } }
+                    Column(
+                        Modifier.padding(6.dp).clickable(onClickLabel = "Open") { open = false; LauncherPerson.open(context, pkg) },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (bmp != null) Image(bmp, contentDescription = null, Modifier.size(44.dp)) else Icon(Icons.Filled.Apps, contentDescription = null, Modifier.size(44.dp))
+                        Text(LauncherPerson.labels[pkg] ?: runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault("App"),
+                            style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text("Close") } },
+    )
 }
