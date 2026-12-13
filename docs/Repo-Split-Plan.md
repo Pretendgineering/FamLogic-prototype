@@ -27,12 +27,12 @@ The steps below handle this. First the rename, which is safe on its own because 
 
 The specification exists only in a temporary cloud session.
 
-- [ ] Commit `docs/FamLogic-Rebuild.md` and this file to the branch `claude/exciting-carson-o8gso2` and push. The release workflows run only on pushes to `main` (and on pull requests), so pushing a branch publishes nothing.
-- [ ] Don't open a pull request into prototype `main` for them. Their permanent home is the new repo (step 3).
+- [x] Commit `docs/FamLogic-Rebuild.md` and this file to the branch `claude/exciting-carson-o8gso2` and push. The release workflows run only on pushes to `main` (and on pull requests), so pushing a branch publishes nothing.
+- [x] They also reach prototype `main` with the step 2 pull request, as a record. Their working home is the new repo (step 3).
 
 ## Step 1 · Rename the current repo
 
-- [ ] GitHub → `Pretendgineering/FamLogic` → **Settings → General → Repository name** → `famlogic-prototype` → **Rename**.
+- [x] GitHub → `Pretendgineering/FamLogic` → **Settings → General → Repository name** → `famlogic-prototype` → **Rename**.
 - [ ] Check what carried over automatically: releases, Actions secrets (`FAMLOGIC_KEYSTORE_B64`, `FAMLOGIC_KEYSTORE_PASSWORD`, `FAMLOGIC_KEY_ALIAS`, `FAMLOGIC_KEY_PASSWORD`), issues, and the `ghcr.io/pretendgineering/famlogic` package.
 - [ ] Leave the image name alone. `server.yml` builds `ghcr.io/<owner>/famlogic` from a literal name, so prototype installs using `famlogic:latest` keep updating.
 - [ ] On every computer with a clone:

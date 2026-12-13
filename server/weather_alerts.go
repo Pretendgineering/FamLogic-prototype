@@ -134,7 +134,7 @@ func nwsGet(ctx context.Context, path string, into any) (int, error) {
 		return 0, err
 	}
 	req.Header.Set("Accept", "application/geo+json")
-	req.Header.Set("User-Agent", "FamLogic/"+version+" (self-hosted family app; https://github.com/Pretendgineering/FamLogic)")
+	req.Header.Set("User-Agent", "FamLogic/"+version+" (self-hosted family app; https://github.com/Pretendgineering/famlogic-prototype)")
 	resp, err := nwsHTTP.Do(req)
 	if err != nil {
 		return 0, errors.New("the weather service didn't answer")
